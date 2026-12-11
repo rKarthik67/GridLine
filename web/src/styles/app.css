@@ -869,7 +869,7 @@ tr:hover .grip{color:var(--muted)}
 .xfer{border:1px solid var(--line2);border-radius:var(--r);display:flex;flex-direction:column;min-width:0;min-height:300px}
 .xh{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line);background:#f7f8f4;border-radius:var(--r) var(--r) 0 0}
 .xh b{flex:1}.xh small{color:var(--muted);font-size:11px}
-.xl{flex:1;overflow:auto;max-height:46vh;padding:4px}
+.xferlist{flex:1;overflow:auto;max-height:46vh;padding:4px}
 .xi{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;cursor:pointer;font-size:12.5px}
 .xi:hover{background:var(--hover)}
 .xi.new{background:var(--primary-50)}

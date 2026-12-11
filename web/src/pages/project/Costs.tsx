@@ -256,7 +256,7 @@ function TasksModal({ vid, onClose, onDone }: { vid: number; onClose(): void; on
   const list = (title: string, items: number[], side: 'l' | 'r') => { const on = items.filter(i => checked.has(i)).length
     return <div className="xfer"><div className="xh"><input type="checkbox" checked={items.length > 0 && on === items.length} ref={el => { if (el) el.indeterminate = on > 0 && on < items.length }}
       onChange={e => setChecked(s => { const x = new Set(s); items.forEach(i => e.target.checked ? x.add(i) : x.delete(i)); return x })} /><b>{title}</b><small>{on}/{items.length + (side === 'r' ? adhoc.length : 0)} selected</small></div>
-      <div className="xl">{side === 'r' && adhoc.map(a => <div key={a} className="xi new"><span className="tag b">new</span>{a}<button className="rm" style={{ opacity: 1 }} onClick={() => setAdhoc(x => x.filter(y => y !== a))}><Icon name="x" size="s" /></button></div>)}
+      <div className="xferlist">{side === 'r' && adhoc.map(a => <div key={a} className="xi new"><span className="tag b">new</span>{a}<button className="rm" style={{ opacity: 1 }} onClick={() => setAdhoc(x => x.filter(y => y !== a))}><Icon name="x" size="s" /></button></div>)}
         {items.map(i => { const t = nameOf(i); return <label key={i} className="xi"><input type="checkbox" checked={checked.has(i)} onChange={e => setChecked(s => { const x = new Set(s); e.target.checked ? x.add(i) : x.delete(i); return x })} />{t.taskName}
           {t.isAdhoc && <small className="tag n">ad-hoc</small>}{t.isDefault && <small className="mut">default</small>}</label> })}</div></div> }
   return <Modal wide title="Change precon tasks" onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button>
