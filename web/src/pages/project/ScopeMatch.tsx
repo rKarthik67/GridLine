@@ -179,7 +179,7 @@ export default function ScopeMatch({ project, version }: { project: ProjectDetai
     desc="Level every bid to the same scope, then pick one. Trade partners run side by side as lanes."
     actions={<><span className="mut" style={{ fontSize: 11.5 }}><Icon name="sync" size="s" /> Saved · live</span>
       {canEdit && <Menu label="Apply scope kit" icon="copy" items={(lk.data?.scopeKits ?? []).map(k => ({ label: `${k.kitName} · ${k.lines} lines`, onClick: async () => { const r = await run(() => api.post<{ added: number }>(`/trades/${t.tradeId}/apply-kit`, { kitId: k.kitId })); if (r) { toast(`${r.added} lines added from ${k.kitName}`); reload() } } }))} />}
-      <ExportMenu items={[['Scope match sheet (Excel)', `/exports/scope-match.xlsx?tradeId=${t.tradeId}`], ['Trade package (PDF)', `/exports/trade-package.pdf?tradeId=${t.tradeId}`]]} /></>} />
+      <ExportMenu items={[['Trade scope sheet (Excel)', `/exports/trade-scope-sheet.xlsx?tradeId=${t.tradeId}`], ['Trade bids (Excel)', `/exports/trade-bids.xlsx?tradeId=${t.tradeId}`], ['Trade package (PDF)', `/exports/trade-package.pdf?tradeId=${t.tradeId}`]]} /></>} />
 
   const tradebar = <div className="tb sm3">
     <button className="btn sm ic" disabled={idx <= 0} onClick={() => go(trades[idx - 1].tradeId)} title="Previous trade"><Icon name="chevl" size="s" /></button>
@@ -245,6 +245,7 @@ export default function ScopeMatch({ project, version }: { project: ProjectDetai
       value: r => r.kind === 'line' ? r.l.lineText : r.kind === 'sec' ? r.name : r.kind === 'tot' ? ({ base: 'Base bid', adj: 'Scope adjustments', total: 'Total' })[r.which] : (remLine ? 'Zones total' : 'Not in a zone'),
       tip: r => r.kind === 'line' ? [r.l.lineNote, r.l.section === 'baserequirement' ? 'Edit this text on the Base requirements page' : '', r.l.sumId ? 'Allowance line: change or remove it on the Allowances page' : ''].filter(Boolean).join(' · ') || undefined : undefined,
       cls: r => r.kind === 'line' ? `itm ind${Math.min(6, r.l.indent)}` : undefined,
+      pad: r => r.kind === 'line' ? Math.min(6, r.l.indent) * 18 + (r.l.indent > 0 ? 14 : 0) + (r.l.section !== 'tradeitem' ? 18 : 0) + (r.l.sumId ? 64 : 0) + (r.l.skipInAdjustments ? 70 : 0) + (r.l.lineNote ? 16 : 0) + (isGap(r.l) ? 36 : 0) + (r.l.section === 'zone' ? 140 : 0) : 40,
       show: (r, h) => {
         if (r.kind === 'sec') return h('span', { class: 'gname' }, [h('button', { class: `tgl ${collapsed.has(r.sec) ? 'c' : ''}`, onClick: () => setCollapsed(s => { const n = new Set(s); n.has(r.sec) ? n.delete(r.sec) : n.add(r.sec); return n }) }, '▾'),
           h('b', {}, r.name), h('span', { class: 'cnt' }, ` ${r.n}`), r.lock ? h('span', { class: 'lock', title: r.lock }, '🔒') : null,
@@ -259,7 +260,7 @@ export default function ScopeMatch({ project, version }: { project: ProjectDetai
     { prop: 'desired', name: 'Desired', size: 120, pin: 'start', edit: r => r.kind === 'line' && r.l.section === 'tradeitem' && !r.l.isHeading,
       value: r => r.kind === 'line' && r.l.desired ? ({ included: 'Included', excluded: 'Excluded', price: 'Price', text: 'Text' })[r.l.desired] ?? '' : '',
       show: (r, h) => r.kind === 'line' && !r.l.isHeading ? (r.l.section === 'zone' ? h('span', { class: 'mut' }, r.l === remLine ? 'calculated' : '$ amount') : r.l.desired ? h('span', { class: `ch ${({ included: 'in', excluded: 'ex', price: 'pr', text: 'tx' })[r.l.desired]}` }, DES[r.l.desired]) : h('span', { class: 'mut' }, '–')) : '' },
-    ...bids.map<GCol<SRow>>(b => ({ prop: 'b' + b.bidId, name: b.bidderName, size: LANE_W, head: laneHead(b), headCls: 'lanecol',
+    ...bids.map<GCol<SRow>>(b => ({ prop: 'b' + b.bidId, name: b.bidderName, size: LANE_W, head: laneHead(b), headCls: 'lanecol', pad: () => 24,
       edit: r => r.kind === 'tot' ? r.which === 'base' : r.kind === 'line' && !r.l.isHeading && r.l !== remLine,
       value: r => { if (r.kind === 'tot') return r.which === 'base' ? b.baseAmount : r.which === 'adj' ? b.scopeAdjustments : b.totalAmount
         if (r.kind === 'zchk') return remLine ? b.totalAmount : remainder(b); if (r.kind !== 'line') return ''
@@ -321,7 +322,7 @@ export default function ScopeMatch({ project, version }: { project: ProjectDetai
           ...allBids.map(b => ({ label: `${b.hiddenInScope ? '☐' : '☑'} ${lane(b.laneNo)} · ${b.bidderName}`, onClick: () => lanes(null, allBids.filter(x => x.bidId === b.bidId ? !x.hiddenInScope : x.hiddenInScope).map(x => x.bidId)) })),
           { label: 'View all columns', icon: 'eye', onClick: () => lanes(null, []) }]} />
         <span className="legend"><Chip a={{ kind: 'included' }} /><Chip a={{ kind: 'excluded' }} /><Chip a={{ kind: 'amount', amount: 25000 }} /><Chip a={{ kind: 'text', answerText: 'note' }} /><Chip a={null} /></span></div>
-      <DataGrid<SRow> className="scope" rows={rows} rowKey={rk} cols={gcols} top={totRows} readOnly={!canEdit} onEdit={gridEdit} rowSize={38}
+      <DataGrid<SRow> className="scope" rows={rows} rowKey={rk} cols={gcols} top={totRows} readOnly={!canEdit} onEdit={gridEdit} rowSize={38} autoHeight
         onMenu={(e, r, p) => { if (r?.kind !== 'line') return; const b = p?.startsWith('b') ? bids.find(x => 'b' + x.bidId === p) : undefined; openMenu(e, r.l, b) }}
         onCellClick={(r, p) => { if (r.kind !== 'line') return; setSel(r.l.lineId); const b = p.startsWith('b') ? bids.find(x => 'b' + x.bidId === p) : undefined
           if (b && !r.l.isHeading) { setCell({ l: r.l.lineId, b: b.bidId }); focus('answer', akey(r.l.lineId, b.bidId), 'editing') } }}
@@ -435,21 +436,30 @@ function ReadingModal({ id, onClose, onDone }: { id: number; onClose(): void; on
 // ------------------------------------------------------------------ Files on this trade (drawings, proposals, bid forms)
 function FilesTab({ tradeId, vid, canEdit, bids }: { tradeId: number; vid: number; canEdit: boolean; bids: Bid[] }) {
   const { run, busy } = useAction(); const qc = useQueryClient(); const key = vkey('trade-files', vid, tradeId)
-  const { data } = useQuery({ queryKey: key, queryFn: () => api.get<{ documentId: number; docKind: string; fileName: string; byteSize: number; bidId: number | null; uploadedAt: string; uploadedBy: string | null }[]>(`/trades/${tradeId}/documents`) })
+  const { data } = useQuery({ queryKey: key, queryFn: () => api.get<{ documentId: number; docKind: string; fileName: string; byteSize: number; bidId: number | null; uploadedAt: string; uploadedBy: string | null; forExport: boolean; sortOrder: number | null }[]>(`/trades/${tradeId}/documents`) })
   const [bidId, setBidId] = useState('')
   async function upload(files: FileList | null) {
     if (!files?.length) return; const fd = new FormData(); [...files].forEach(f => fd.append('file', f)); if (bidId) fd.append('bidId', bidId)
     if (await run(() => api.post(`/trades/${tradeId}/documents`, fd), `${files.length} file(s) uploaded`)) qc.invalidateQueries({ queryKey: key })
   }
   const bidName = (id: number | null) => bids.find(b => b.bidId === id)?.bidderName
+  const isPdf = (n: string) => n.toLowerCase().endsWith('.pdf')
+  async function setExport(id: number, forExport: boolean) { if (await run(() => api.patch(`/documents/${id}/export`, { forExport }).then(() => true))) qc.invalidateQueries({ queryKey: key }) }
+  async function move(i: number, dir: -1 | 1) {
+    const ids = (data ?? []).map(d => d.documentId); const j = i + dir; if (j < 0 || j >= ids.length) return
+    ;[ids[i], ids[j]] = [ids[j], ids[i]]
+    if (await run(() => api.put(`/trades/${tradeId}/documents/order`, { ids }).then(() => true))) qc.invalidateQueries({ queryKey: key })
+  }
   return <div>
     {canEdit && <div className="drop" style={{ marginBottom: 12 }} onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); upload(e.dataTransfer.files) }}>
       <Icon name="upload" size="l" /><div><b>Drop files here</b> or <label className="lnk" style={{ cursor: 'pointer' }}>browse<input type="file" multiple hidden onChange={e => upload(e.target.files)} /></label> — proposals, drawings, bid forms</div>
       <div style={{ marginTop: 8 }}><span className="muted">For trade partner </span><select className="inp" value={bidId} onChange={e => setBidId(e.target.value)}><option value="">Whole trade</option>{bids.map(b => <option key={b.bidId} value={b.bidId}>{lane(b.laneNo)} · {b.bidderName}</option>)}</select></div>
       {busy && <p className="muted">Uploading…</p>}</div>}
     {!data ? <Loading what="files" /> : data.length === 0 ? <div className="empty">No files on this trade yet.</div> :
-      <div className="gw"><table className="dg" style={{ width: '100%' }}><thead><tr><th>File</th><th>Trade partner</th><th>Type</th><th className="r">Size</th><th>Uploaded</th><th /></tr></thead>
-        <tbody>{data.map(d => <tr key={d.documentId}><td><Icon name="file" size="s" /> <b>{d.fileName}</b></td><td>{bidName(d.bidId) ?? <span className="mut">whole trade</span>}</td><td><span className="tag n">{d.docKind}</span></td>
+      <div className="gw"><table className="dg" style={{ width: '100%' }}><thead><tr><th style={{ width: 60 }}>Order</th><th>File</th><th>Trade partner</th><th>Type</th><th title="Appended to the Trade package PDF, in this order" data-was="Include in PDF">Include in PDF</th><th className="r">Size</th><th>Uploaded</th><th /></tr></thead>
+        <tbody>{data.map((d, i) => <tr key={d.documentId}><td>{canEdit && <><button className="rm" style={{ opacity: i ? 1 : .25 }} disabled={!i} title="Move up" onClick={() => move(i, -1)}><Icon name="up" size="s" /></button><button className="rm" style={{ opacity: i < data.length - 1 ? 1 : .25 }} disabled={i === data.length - 1} title="Move down" onClick={() => move(i, 1)}><Icon name="down" size="s" /></button></>}</td>
+          <td><Icon name="file" size="s" /> <b>{d.fileName}</b></td><td>{bidName(d.bidId) ?? <span className="mut">whole trade</span>}</td><td><span className="tag n">{d.docKind}</span></td>
+          <td>{isPdf(d.fileName) ? <label className="check" style={{ fontSize: 12 }}><input type="checkbox" disabled={!canEdit} checked={d.forExport} onChange={e => setExport(d.documentId, e.target.checked)} />{d.forExport ? 'Yes' : 'No'}</label> : <span className="mut" title="Only PDFs can be added to the package">–</span>}</td>
           <td className="n">{Math.max(1, Math.round(d.byteSize / 1024)).toLocaleString()} KB</td><td>{date(d.uploadedAt.slice(0, 10))}{d.uploadedBy ? ` · ${d.uploadedBy}` : ''}</td>
           <td style={{ textAlign: 'right' }}><button className="btn sm g ic" title="Download" onClick={() => run(() => api.download(`/documents/${d.documentId}/file`, d.fileName))}><Icon name="down" size="s" /></button>
             {canEdit && <button className="btn sm g ic" title="Delete" onClick={async () => { if (await run(() => api.del(`/documents/${d.documentId}`), 'File deleted')) qc.invalidateQueries({ queryKey: key }) }}><Icon name="x" size="s" /></button>}</td></tr>)}</tbody></table></div>}

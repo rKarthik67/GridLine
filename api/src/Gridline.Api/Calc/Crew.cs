@@ -16,7 +16,7 @@ public static class Crew
     public sealed class WeekRow { public long WeekId { get; set; } public int WeekNo { get; set; } public DateTime StartsOn { get; set; } public string Phase { get; set; } = ""; public int MonthNo { get; set; } }
     public sealed class MemberRow
     {
-        public long TeamMemberId { get; set; } public long? StaffId { get; set; } public string? StaffName { get; set; } public int? StaffRoleId { get; set; } public string? RoleName { get; set; }
+        public long TeamMemberId { get; set; } public long? StaffId { get; set; } public string? StaffName { get; set; } public long? StaffRoleId { get; set; } public string? RoleName { get; set; }
         public string RoleLabel { get; set; } = ""; public string TeamGroup { get; set; } = "operations"; public decimal SortKey { get; set; }
         public decimal? HourlyCost { get; set; } public decimal? StaffRate { get; set; } public decimal? RoleRate { get; set; } public decimal QuotedPct { get; set; } = 100;
         public long? PerDiemPlaceId { get; set; } public string? PerDiemPlace { get; set; } public string? PerDiemStart { get; set; } public string? PerDiemEnd { get; set; }

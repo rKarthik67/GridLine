@@ -36,7 +36,7 @@ Repository: <https://github.com/rKarthik67/GridLine> (private)
 | Allowances | Owner prescribed (a line in every trade) or miscellaneous (one trade); budget amount → all bidders of a trade; include / exclude per trade; counts in the bids |
 | Unit prices | Price per unit from every trade, pick one, quoted %, indirects on/off, quoted price. Not part of the contract total |
 | Bid portal | A link trade partners open without signing in to submit a bid |
-| Administration | Company settings and brand, people & access (invitations, roles, deactivation), trade partner directory, employees & roles, template library, audit trail |
+| Administration | Company settings and brand, people & access (invitations, roles, deactivation), trade partner directory, employees & roles, template library (trade scope, general scope, clarifications and expense templates per company: create, edit, copy, delete), audit trail |
 | Account | Password change, where you're signed in, sign out everywhere else |
 
 Across the app: live editing and presence per project version, clash detection on every row (`RowRev`), Excel and PDF exports, Swagger, readable errors, per-page error fallbacks.
@@ -46,7 +46,7 @@ Across the app: live editing and presence per project version, clash detection o
 ```
 api/                     .NET 10 API (src/Gridline.Api), xUnit tests and the end-to-end smoke test (tests/)
 web/                     React app (src/) and the shared calculation package (packages/calc)
-db/migrations/           001–013, applied in order (the API does this on start-up with Db:AutoMigrate)
+db/migrations/           001–014, applied in order (the API does this on start-up with Db:AutoMigrate)
 db backup/               pg_dump of the demo database and the backup/restore scripts
 db/seed/                 Harborview-Tower-Import.xlsx (246 trades, 10–14 bidders each)
 docs/                    DEPLOY.md (hosting), 07-saas-review.md (product review and roadmap), 06-build-plan.md
@@ -94,7 +94,8 @@ Everything about running it as a product (configuration, reverse proxy and TLS, 
 
 | Area | Status |
 |---|---|
-| Database, migrations 001–013 | ✅ |
+| Database, migrations 001–014 (every id is bigint) | ✅ |
+| Template library per company, like the original's Templates page | ✅ |
 | Alternates & VE, allowances, unit prices (same calculations as the original app) | ✅ |
 | Companies, sign-up, invitations, password reset, lockout, rate limiting, security headers | ✅ |
 | Company administration (people, partners, employees, templates, audit) | ✅ |

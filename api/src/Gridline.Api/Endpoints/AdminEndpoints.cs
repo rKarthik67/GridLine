@@ -11,7 +11,7 @@ public static class AdminEndpoints
     public sealed record InviteIn(string? Email, string? GivenName, string? FamilyName, string? Role);
     public sealed record UserPatch(string? Role, bool? IsActive, string? GivenName, string? FamilyName, string? JobTitle, string? Colour);
     public sealed record PartnerIn(string? CompanyName, string? Website, bool? IsPrequalified, DateOnly? PrequalExpires, string[]? DiverseTags, string? ContactName, string? ContactEmail, string? ContactPhone, string? City, string? StateCode, string[]? CsiCodes);
-    public sealed record StaffIn(string? FullName, string? WorkEmail, string? StaffNo, int? StaffRoleId, decimal? HourlyCost, decimal? BillRate, string? TeamGroup, bool? IsActive);
+    public sealed record StaffIn(string? FullName, string? WorkEmail, string? StaffNo, long? StaffRoleId, decimal? HourlyCost, decimal? BillRate, string? TeamGroup, bool? IsActive);
     public sealed record RoleIn(string? RoleName, string? ShortName, short? Seniority, decimal? DefaultRate);
     public sealed record TemplatePatch(string? Name, bool? IsActive, bool? IsDefault);
     static readonly string[] Roles = ["admin", "manager", "estimator", "viewer"];
@@ -221,7 +221,7 @@ public static class AdminEndpoints
             if (string.IsNullOrWhiteSpace(body.FullName)) throw ApiException.Bad("Enter the person's name.");
             if (body.TeamGroup is not null && !Groups.Contains(body.TeamGroup)) throw ApiException.Bad("Team must be operations, siteops or corporate.");
             await using var c = await db.Open();
-            if (body.StaffRoleId is int rid && !await c.ExecuteScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM StaffRole WHERE StaffRoleId = @rid AND CompanyId = @cid)", new { rid, cid = me.CompanyId })) throw ApiException.Bad("Unknown employee role.");
+            if (body.StaffRoleId is long rid && !await c.ExecuteScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM StaffRole WHERE StaffRoleId = @rid AND CompanyId = @cid)", new { rid, cid = me.CompanyId })) throw ApiException.Bad("Unknown employee role.");
             var id = await c.ExecuteScalarAsync<long>("""
                 INSERT INTO Staff (CompanyId, FullName, WorkEmail, StaffNo, StaffRoleId, HourlyCost, BillRate, TeamGroup, IsActive)
                 VALUES (@cid, trim(@FullName), nullif(trim(@WorkEmail), '')::citext, nullif(trim(@StaffNo), ''), @StaffRoleId, @HourlyCost, @BillRate, coalesce(@TeamGroup, 'operations'), coalesce(@IsActive, true)) RETURNING StaffId
@@ -234,7 +234,7 @@ public static class AdminEndpoints
             var me = ctx.Me(); me.RequireAdmin();
             if (body.TeamGroup is not null && !Groups.Contains(body.TeamGroup)) throw ApiException.Bad("Team must be operations, siteops or corporate.");
             await using var c = await db.Open();
-            if (body.StaffRoleId is int rid && !await c.ExecuteScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM StaffRole WHERE StaffRoleId = @rid AND CompanyId = @cid)", new { rid, cid = me.CompanyId })) throw ApiException.Bad("Unknown employee role.");
+            if (body.StaffRoleId is long rid && !await c.ExecuteScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM StaffRole WHERE StaffRoleId = @rid AND CompanyId = @cid)", new { rid, cid = me.CompanyId })) throw ApiException.Bad("Unknown employee role.");
             var n = await c.ExecuteAsync("""
                 UPDATE Staff SET FullName = coalesce(nullif(trim(@FullName), ''), FullName), WorkEmail = CASE WHEN @WorkEmail IS NULL THEN WorkEmail ELSE nullif(trim(@WorkEmail), '')::citext END,
                   StaffNo = CASE WHEN @StaffNo IS NULL THEN StaffNo ELSE nullif(trim(@StaffNo), '') END, StaffRoleId = coalesce(@StaffRoleId, StaffRoleId),
@@ -250,12 +250,12 @@ public static class AdminEndpoints
             var me = ctx.Me(); me.RequireAdmin();
             if (string.IsNullOrWhiteSpace(body.RoleName)) throw ApiException.Bad("Enter the role name.");
             await using var c = await db.Open();
-            var id = await c.ExecuteScalarAsync<int>("INSERT INTO StaffRole (CompanyId, RoleName, ShortName, Seniority, DefaultRate) VALUES (@cid, trim(@RoleName), @ShortName, @Seniority, @DefaultRate) RETURNING StaffRoleId",
+            var id = await c.ExecuteScalarAsync<long>("INSERT INTO StaffRole (CompanyId, RoleName, ShortName, Seniority, DefaultRate) VALUES (@cid, trim(@RoleName), @ShortName, @Seniority, @DefaultRate) RETURNING StaffRoleId",
                 new { cid = me.CompanyId, body.RoleName, body.ShortName, body.Seniority, body.DefaultRate });
             await Audit(c, me, "staffrole.create", "staffrole", id, body);
             return Results.Created($"/api/admin/staff-roles/{id}", new { staffRoleId = id });
         });
-        api.MapPatch("/admin/staff-roles/{id:int}", async (int id, RoleIn body, HttpContext ctx, Db db) =>
+        api.MapPatch("/admin/staff-roles/{id:long}", async (long id, RoleIn body, HttpContext ctx, Db db) =>
         {
             var me = ctx.Me(); me.RequireAdmin();
             await using var c = await db.Open();
@@ -265,7 +265,7 @@ public static class AdminEndpoints
             await Audit(c, me, "staffrole.update", "staffrole", id, body);
             return Results.NoContent();
         });
-        api.MapDelete("/admin/staff-roles/{id:int}", async (int id, HttpContext ctx, Db db) =>
+        api.MapDelete("/admin/staff-roles/{id:long}", async (long id, HttpContext ctx, Db db) =>
         {
             var me = ctx.Me(); me.RequireAdmin();
             await using var c = await db.Open();

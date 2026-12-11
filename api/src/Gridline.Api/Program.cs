@@ -88,6 +88,7 @@ api.MapGet("/health/live", () => Results.Ok(new { ok = true })).AllowAnonymous()
 AuthEndpoints.Map(api.MapGroup("").WithTags("Sign-in and lookups"));
 AccountEndpoints.Map(api.MapGroup("").WithTags("Accounts: sign-up, invitations, passwords"));
 AdminEndpoints.Map(api.MapGroup("").WithTags("Company administration"));
+TemplateEndpoints.Map(api.MapGroup("").WithTags("Template library"));
 ProjectEndpoints.Map(api.MapGroup("").WithTags("Portfolio, versions and project profile"));
 TradeEndpoints.Map(api.MapGroup("").WithTags("Bid board"));
 ScopeEndpoints.Map(api.MapGroup("").WithTags("Scope match"));

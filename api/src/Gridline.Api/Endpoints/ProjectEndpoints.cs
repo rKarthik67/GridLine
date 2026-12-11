@@ -15,8 +15,8 @@ public static class ProjectEndpoints
         public string? ClientName { get; set; }
         public string? ProjectType { get; set; }
         public string? ContractType { get; set; }
-        public int? DivisionId { get; set; }
-        public int? BranchId { get; set; }
+        public long? DivisionId { get; set; }
+        public long? BranchId { get; set; }
         public string? Street { get; set; }
         public string? City { get; set; }
         public string? StateCode { get; set; }
@@ -474,7 +474,7 @@ public static class ProjectEndpoints
         var vid = await w.Scalar<long>("""
             INSERT INTO ProjectVersion (ProjectId, VersionNo, VersionLabel, IsPrimary, Status, EditionId, RequirementSetId, GrossArea, CreatedBy, ChangedBy)
             VALUES (@pid, 1, 'Version 1', true, 'active', (SELECT EditionId FROM CodeEdition WHERE IsCurrent LIMIT 1),
-                    (SELECT RequirementSetId FROM RequirementSet WHERE IsTemplate AND CompanyId = @cid ORDER BY RequirementSetId LIMIT 1), @area, @u, @u) RETURNING VersionId
+                    (SELECT RequirementSetId FROM RequirementSet WHERE IsTemplate AND CompanyId = @cid ORDER BY IsDefault DESC, RequirementSetId LIMIT 1), @area, @u, @u) RETURNING VersionId
             """, new { pid, cid, area = p.GrossArea ?? 0, u = w.User.UserId });
         if (withMarkups)
             await w.Exec("""
@@ -496,9 +496,9 @@ public static class ProjectEndpoints
     public static async Task ApplyDefaultCostKits(Work w, long versionId)
     {
         await w.Exec("""
-            INSERT INTO CostLine (VersionId, Area, CategoryName, ItemName, SortKey, Qty, UomCode, Rate, ChangedBy)
+            INSERT INTO CostLine (VersionId, Area, CategoryName, ItemName, SortKey, Qty, UomCode, Rate, CsiCode, IsBillable, ChangedBy)
             SELECT @versionId, k.Area, i.CategoryName, i.ItemName, row_number() OVER (PARTITION BY k.Area ORDER BY i.SortOrder, i.CostKitItemId),
-                   coalesce(i.DefaultQty, 0), i.UomCode, coalesce(i.DefaultRate, 0), @u
+                   coalesce(i.DefaultQty, 0), i.UomCode, coalesce(i.DefaultRate, 0), i.CsiCode, i.IsBillable, @u
             FROM CostKit k JOIN CostKitItem i ON i.CostKitId = k.CostKitId
             WHERE k.IsDefault AND k.CompanyId = (SELECT p.CompanyId FROM ProjectVersion v JOIN Project p ON p.ProjectId = v.ProjectId WHERE v.VersionId = @versionId)
             """, new { versionId, u = w.User.UserId });

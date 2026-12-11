@@ -20,13 +20,13 @@ public static class ExportEndpoints
 
     public static readonly string[] Kinds =
     [
-        "portfolio.xlsx", "bid-board.xlsx", "bid-quotes.pdf", "scope-match.xlsx", "trade-package.pdf",
+        "portfolio.xlsx", "bid-board.xlsx", "bid-quotes.pdf", "scope-match.xlsx", "trade-bids.xlsx", "trade-scope-sheet.xlsx", "trade-package.pdf",
         "price-roll-up.xlsx", "price-roll-up.pdf", "crew-plan.xlsx", "precon-services.xlsx", "project-overheads.xlsx",
     ];
 
     public static void Map(RouteGroupBuilder api)
     {
-        api.MapGet("/exports/{kind}", async (string kind, long? versionId, long? tradeId, HttpContext ctx) =>
+        api.MapGet("/exports/{kind}", async (string kind, long? versionId, long? tradeId, HttpContext ctx, Storage st, ILoggerFactory lf) =>
         {
             if (!Kinds.Contains(kind)) throw ApiException.NotFound($"Export '{kind}'");
             ctx.Me().Require("export.run");
@@ -38,7 +38,7 @@ public static class ExportEndpoints
                 if (tradeId is long tid) { s = await Access.Trade(w, tid, "viewer"); versionId = s.VersionId; }
                 else if (versionId is long vid) s = await Access.Version(w, vid, "viewer");
                 else throw ApiException.Bad("versionId is required.");
-                if (kind is "scope-match.xlsx" or "trade-package.pdf" && tradeId is null) throw ApiException.Bad("tradeId is required.");
+                if (kind is "scope-match.xlsx" or "trade-bids.xlsx" or "trade-scope-sheet.xlsx" or "trade-package.pdf" && tradeId is null) throw ApiException.Bad("tradeId is required.");
             }
             var head = s is null ? null : await w.One<HeadRow>("""
                 SELECT p.ProjectNo, p.ProjectName, p.ClientName, p.City, p.StateCode, v.VersionNo, coalesce(v.VersionLabel, 'Version ' || v.VersionNo) AS VersionLabel, v.GrossArea
@@ -50,8 +50,20 @@ public static class ExportEndpoints
                 case "portfolio.xlsx": (bytes, name) = (await Portfolio(w), $"Gridline portfolio {DateTime.Today:yyyy-MM-dd}.xlsx"); break;
                 case "bid-board.xlsx": (bytes, name) = (await TradeSummaryXlsx(w, s!.VersionId, head!), $"{head!.ProjectNo} v{head.VersionNo} bid board.xlsx"); break;
                 case "bid-quotes.pdf": (bytes, name) = (await TradeQuotesPdf(w, s!.VersionId, head!), $"{head!.ProjectNo} v{head.VersionNo} bid quotes.pdf"); break;
-                case "scope-match.xlsx": (bytes, name) = await ScopeXlsx(w, tradeId!.Value, head!); break;
-                case "trade-package.pdf": (bytes, name) = await TradePackagePdf(w, tradeId!.Value, head!); break;
+                // scope match → Export, like the original's Trade Scope Sheet / Trade Bids Excel / Trade Package PDF
+                case "scope-match.xlsx" or "trade-bids.xlsx": { var pk = await TradeExports.Load(w, tradeId!.Value); (bytes, name) = (TradeExports.BidsXlsx(pk), $"{pk.Title} Bids.xlsx"); break; }
+                case "trade-scope-sheet.xlsx": { var pk = await TradeExports.Load(w, tradeId!.Value); (bytes, name) = (TradeExports.ScopeSheetXlsx(pk), $"{pk.Title} Scope Sheet.xlsx"); break; }
+                case "trade-package.pdf":
+                {
+                    var pk = await TradeExports.Load(w, tradeId!.Value);
+                    var files = (await w.Query<string>("""
+                        SELECT d.StoragePath FROM Document d
+                        WHERE (d.TradeId = @t OR d.BidId IN (SELECT BidId FROM Bid WHERE TradeId = @t)) AND d.ForExport AND lower(d.FileName) LIKE '%.pdf'
+                        ORDER BY d.SortOrder NULLS LAST, d.UploadedAt, d.DocumentId
+                        """, new { t = tradeId })).Select(st.PathFor).Where(File.Exists).ToList();
+                    (bytes, name) = (TradeExports.PackagePdf(pk, files, lf.CreateLogger("Gridline.Export")), $"{pk.Title} Trade Package.pdf");
+                    break;
+                }
                 case "price-roll-up.xlsx": (bytes, name) = (await SummaryXlsx(w, s!.VersionId, head!), $"{head!.ProjectNo} v{head.VersionNo} price roll-up.xlsx"); break;
                 case "price-roll-up.pdf": (bytes, name) = (await SummaryPdf(w, s!.VersionId, head!), $"{head!.ProjectNo} v{head.VersionNo} price roll-up.pdf"); break;
                 case "crew-plan.xlsx": (bytes, name) = (await TeamXlsx(w, s!.ProjectId, head!), $"{head!.ProjectNo} crew plan.xlsx"); break;
@@ -202,95 +214,6 @@ public static class ExportEndpoints
         })).GeneratePdf();
     }
 
-    // ------------------------------------------------------------------ scope match
-    static async Task<(byte[], string)> ScopeXlsx(Work w, long tradeId, HeadRow h)
-    {
-        var t = await TradeEndpoints.One(w.C, w.Tx, tradeId);
-        var lines = (await w.Query<ScopeEndpoints.LineDto>("SELECT LineId, Section::text AS Section, SortKey, IsHeading, LineText, Desired::text AS Desired, SkipInAdjustments, Indent, LineNote, ZoneId, RequirementLineId, RowRev FROM ScopeLine WHERE TradeId = @tradeId AND ArchivedAt IS NULL ORDER BY CASE Section WHEN 'baserequirement' THEN 1 WHEN 'tradeitem' THEN 2 ELSE 3 END, SortKey", new { tradeId })).ToList();
-        var answers = (await w.Query<ScopeEndpoints.AnswerDto>("SELECT a.LineId, a.BidId, a.Kind::text AS Kind, a.Amount, a.AnswerText, a.Formula, a.CellColour, a.Note, a.Source, a.RowRev, a.ChangedAt FROM ScopeAnswer a JOIN Bid b ON b.BidId = a.BidId WHERE b.TradeId = @tradeId", new { tradeId }))
-                      .ToDictionary(a => (a.LineId, a.BidId));
-        using var wb = new XLWorkbook();
-        var ws = Sheet(wb, "Scope match", $"Scope match · {t.CsiCode} {t.TradeName}", h, 3 + t.Bids.Count);
-        Header(ws, 4, new[] { "Section", "Scope line", "Requested" }.Concat(t.Bids.Select(b => $"{(char)('A' + (b.LaneNo - 1) % 26)} · {b.BidderName}")).ToArray());
-        var r = 5;
-        ws.Cell(r, 2).Value = "Base bid"; ws.Cell(r, 2).Style.Font.SetBold();
-        for (var i = 0; i < t.Bids.Count; i++) Set(ws.Cell(r, 4 + i), t.Bids[i].BaseAmount, Money);
-        r++;
-        string Sec(string s) => s switch { "baserequirement" => "Base requirements", "tradeitem" => "Trade items", _ => "Zones" };
-        foreach (var l in lines)
-        {
-            Set(ws.Cell(r, 1), Sec(l.Section)); Set(ws.Cell(r, 2), new string(' ', l.Indent * 3) + l.LineText); Set(ws.Cell(r, 3), l.Desired);
-            if (l.IsHeading) ws.Range(r, 1, r, 3 + t.Bids.Count).Style.Font.SetBold().Fill.SetBackgroundColor(Band);
-            else
-                for (var i = 0; i < t.Bids.Count; i++)
-                {
-                    if (!answers.TryGetValue((l.LineId, t.Bids[i].BidId), out var a)) continue;
-                    var c = ws.Cell(r, 4 + i);
-                    switch (a.Kind)
-                    {
-                        case "amount": Set(c, a.Amount, Money); break;
-                        case "included": c.Value = "Included"; break;
-                        case "excluded": c.Value = "Excluded"; c.Style.Font.SetFontColor(XLColor.FromHtml("#B42318")); break;
-                        case "price": c.Value = "Price"; break;
-                        case "text": c.Value = a.AnswerText; break;
-                    }
-                    if (a.CellColour is string col) c.Style.Fill.SetBackgroundColor(XLColor.FromHtml(col == "red" ? "#FDE2E1" : col == "yellow" ? "#FEF3C7" : "#DCFCE7"));
-                    if (!string.IsNullOrEmpty(a.Note)) c.CreateComment().AddText(a.Note);
-                }
-            if (!string.IsNullOrEmpty(l.LineNote)) ws.Cell(r, 2).CreateComment().AddText(l.LineNote);
-            r++;
-        }
-        foreach (var (label, pick) in new (string, Func<TradeEndpoints.BidDto, decimal?>)[] { ("Scope adjustments", b => b.ScopeAdjustments), ("Total", b => b.TotalAmount) })
-        {
-            ws.Cell(r, 2).Value = label; ws.Cell(r, 2).Style.Font.SetBold();
-            for (var i = 0; i < t.Bids.Count; i++) { Set(ws.Cell(r, 4 + i), pick(t.Bids[i]), Money); ws.Cell(r, 4 + i).Style.Font.SetBold(); }
-            r++;
-        }
-        ws.SheetView.FreezeColumns(3);
-        return (Save(wb), $"{h.ProjectNo} {t.CsiCode} {t.TradeName} scope match.xlsx");
-    }
-
-    /// <summary>What a sub needs to price the trade: the scope lines and what's requested, with room to answer.</summary>
-    static async Task<(byte[], string)> TradePackagePdf(Work w, long tradeId, HeadRow h)
-    {
-        var t = await TradeEndpoints.One(w.C, w.Tx, tradeId);
-        var lines = (await w.Query<ScopeEndpoints.LineDto>("SELECT LineId, Section::text AS Section, SortKey, IsHeading, LineText, Desired::text AS Desired, SkipInAdjustments, Indent, LineNote, ZoneId, RequirementLineId, RowRev FROM ScopeLine WHERE TradeId = @tradeId AND ArchivedAt IS NULL AND Section <> 'zone' ORDER BY CASE Section WHEN 'baserequirement' THEN 1 ELSE 2 END, SortKey", new { tradeId })).ToList();
-        var zones = (await w.Query<(string name, decimal share)>("SELECT z.ZoneName, tz.Share FROM TradeZone tz JOIN Zone z ON z.ZoneId = tz.ZoneId WHERE tz.TradeId = @tradeId ORDER BY z.SortOrder", new { tradeId })).ToList();
-        var bytes = Document.Create(doc => doc.Page(page =>
-        {
-            PageSetup(page, $"Trade package · {t.CsiCode} {t.TradeName}", h);
-            page.Content().PaddingTop(8).Column(col =>
-            {
-                col.Spacing(6);
-                col.Item().Text(x =>
-                {
-                    x.Span("Bid due: ").SemiBold(); x.Span(t.BidDueOn?.ToString("d MMM yyyy") ?? "see invitation");
-                    if (zones.Count > 0) { x.Span("    Zones: ").SemiBold(); x.Span(string.Join(", ", zones.Select(z => $"{z.name} {z.share:P0}"))); }
-                });
-                foreach (var g in lines.GroupBy(l => l.Section))
-                {
-                    col.Item().PaddingTop(6).Text(g.Key == "baserequirement" ? "Base requirements" : "Trade items").FontSize(11).SemiBold().FontColor(BrandHex);
-                    col.Item().Table(tb =>
-                    {
-                        tb.ColumnsDefinition(d => { d.ConstantColumn(26); d.RelativeColumn(6); d.RelativeColumn(1.4f); d.RelativeColumn(2); });
-                        tb.Header(x => { foreach (var hd in new[] { "#", "Scope", "Requested", "Your answer" }) x.Cell().Element(HeadCell).Text(hd); });
-                        var n = 0;
-                        foreach (var l in g)
-                        {
-                            if (l.IsHeading) { tb.Cell().ColumnSpan(4).Background(Colors.Grey.Lighten4).Element(BodyCell).Text(l.LineText).SemiBold(); continue; }
-                            tb.Cell().Element(BodyCell).Text((++n).ToString()).FontColor(Colors.Grey.Darken1);
-                            tb.Cell().Element(BodyCell).PaddingLeft(l.Indent * 8).Text(l.LineText);
-                            tb.Cell().Element(BodyCell).Text(l.Desired ?? "");
-                            tb.Cell().Element(BodyCell).Text("");
-                        }
-                    });
-                }
-                col.Item().PaddingTop(10).Text("Base bid: ____________________      Company: ______________________________      Date: ____________").FontSize(9);
-            });
-        })).GeneratePdf();
-        return (bytes, $"{h.ProjectNo} {t.CsiCode} {t.TradeName} trade package.pdf");
-    }
-
     // ------------------------------------------------------------------ executive summary
     static async Task<(List<Calc.SummaryLine> lines, List<Recalc2.Z> zones, Dictionary<string, decimal?> budgets)> Summary(Work w, long versionId)
     {
@@ -413,7 +336,7 @@ public static class ExportEndpoints
             {
                 Set(tw.Cell(tr, 1), m.StaffName ?? "TBA"); Set(tw.Cell(tr, 2), m.RoleLabel); Set(tw.Cell(tr, 3), m.PostingRate, Money2); Set(tw.Cell(tr, 4), m.QuotedRate, Money2);
                 Set(tw.Cell(tr, 5), m.TotalHours, "#,##0.#"); Set(tw.Cell(tr, 6), m.Labour, Money);
-                for (var i = 0; i < tasks.Count; i++) if (m.Hours.TryGetValue((int)tasks[i].activityId, out var hh)) Set(tw.Cell(tr, 7 + i), hh, "#,##0.#");
+                for (var i = 0; i < tasks.Count; i++) if (m.Hours.TryGetValue((long)tasks[i].activityId, out var hh)) Set(tw.Cell(tr, 7 + i), hh, "#,##0.#");
                 tr++;
             }
             tw.Cell(tr, 1).Value = "Total"; tw.Range(tr, 1, tr, 6 + tasks.Count).Style.Font.SetBold().Border.SetTopBorder(XLBorderStyleValues.Thin);

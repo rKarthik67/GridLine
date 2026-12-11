@@ -11,6 +11,8 @@ public static class ScopeExtrasEndpoints
 {
     public sealed record QualIn(string? Kind, string? QualText, bool? ShowToClient, bool? ProjectWide, long? MoveAfterId);
     public sealed record SetIn(long SetId);
+    public sealed record DocExportIn(bool ForExport);
+    public sealed record DocOrderIn(List<long>? Ids);
     public sealed record ReqLineIn(long? AfterId, string? SectionName, string? LineText, string? Desired, bool? IsHeading, int? Count);
     public sealed record ReqLinePatch(string? SectionName, string? LineText, string? Desired, bool? ClearDesired, bool? IsHeading, long? MoveAfterId);
 
@@ -30,8 +32,8 @@ public static class ScopeExtrasEndpoints
             await Access.Trade(c, ctx.Me(), id);
             return await c.QueryAsync("""
                 SELECT d.DocumentId AS "documentId", d.DocKind AS "docKind", d.FileName AS "fileName", d.ByteSize AS "byteSize", d.BidId AS "bidId",
-                       d.UploadedAt AS "uploadedAt", u.GivenName || ' ' || u.FamilyName AS "uploadedBy"
-                FROM Document d LEFT JOIN AppUser u ON u.UserId = d.UploadedBy WHERE d.TradeId = @id ORDER BY d.UploadedAt DESC
+                       d.UploadedAt AS "uploadedAt", u.GivenName || ' ' || u.FamilyName AS "uploadedBy", d.ForExport AS "forExport", d.SortOrder AS "sortOrder"
+                FROM Document d LEFT JOIN AppUser u ON u.UserId = d.UploadedBy WHERE d.TradeId = @id ORDER BY d.SortOrder NULLS LAST, d.UploadedAt, d.DocumentId
                 """, new { id });
         });
         api.MapPost("/trades/{id:long}/documents", async (long id, HttpContext ctx, Storage st) =>
@@ -47,8 +49,9 @@ public static class ScopeExtrasEndpoints
                 var key = Guid.NewGuid();
                 var (rel, size) = await st.Save(f, $"documents/{s.ProjectId}", key + Path.GetExtension(f.FileName));
                 added.Add(await w.Scalar<long>("""
-                    INSERT INTO Document (PublicKey, ProjectId, TradeId, BidId, DocKind, FileName, ContentType, ByteSize, StoragePath, UploadedBy)
-                    VALUES (@key, @p, @id, @bidId, CASE WHEN lower(@fn) LIKE '%.pdf' AND @bidId IS NOT NULL THEN 'proposal' ELSE 'other' END, @fn, @ct, @size, @rel, @u) RETURNING DocumentId
+                    INSERT INTO Document (PublicKey, ProjectId, TradeId, BidId, DocKind, FileName, ContentType, ByteSize, StoragePath, UploadedBy, ForExport, SortOrder)
+                    VALUES (@key, @p, @id, @bidId, CASE WHEN lower(@fn) LIKE '%.pdf' AND @bidId IS NOT NULL THEN 'proposal' ELSE 'other' END, @fn, @ct, @size, @rel, @u,
+                            lower(@fn) LIKE '%.pdf', (SELECT coalesce(max(SortOrder), 0) + 1 FROM Document WHERE TradeId = @id)) RETURNING DocumentId
                     """, new { key, p = s.ProjectId, id, bidId, fn = Path.GetFileName(f.FileName), ct = f.ContentType, size, rel, u = w.User.UserId }));
             }
             if (added.Count == 0) throw ApiException.Bad("Choose at least one file.");
@@ -56,6 +59,32 @@ public static class ScopeExtrasEndpoints
             await w.Commit();
             return Results.Ok(new { added });
         }).DisableAntiforgery();
+
+        // "Include in PDF" (Trade Package PDF) and the order the files are appended in, like the original's Files grid
+        api.MapPatch("/documents/{id:long}/export", async (long id, DocExportIn body, HttpContext ctx) =>
+        {
+            await using var w = await Work.Begin(ctx);
+            var tid = await w.Scalar<long?>("SELECT TradeId FROM Document WHERE DocumentId = @id", new { id }) ?? throw ApiException.NotFound("Trade file");
+            var s = await Access.Trade(w, tid);
+            if (body.ForExport && !await w.Scalar<bool>("SELECT lower(FileName) LIKE '%.pdf' FROM Document WHERE DocumentId = @id", new { id }))
+                throw ApiException.Bad("Only PDF files can be added to the trade package.");
+            await w.Exec("UPDATE Document SET ForExport = @f WHERE DocumentId = @id", new { id, f = body.ForExport });
+            await w.Log(s.ProjectId, s.VersionId, "document.export", "document", id, after: body);
+            await w.Commit();
+            return Results.NoContent();
+        });
+        api.MapPut("/trades/{id:long}/documents/order", async (long id, DocOrderIn body, HttpContext ctx) =>
+        {
+            await using var w = await Work.Begin(ctx);
+            var s = await Access.Trade(w, id);
+            var ids = body.Ids ?? [];
+            if (await w.Scalar<int>("SELECT count(*)::int FROM Document WHERE DocumentId = ANY(@ids) AND TradeId = @id", new { ids = ids.ToArray(), id }) != ids.Distinct().Count())
+                throw ApiException.Bad("Those files aren't all on this trade.");
+            for (var i = 0; i < ids.Count; i++) await w.Exec("UPDATE Document SET SortOrder = @o WHERE DocumentId = @d", new { o = i + 1, d = ids[i] });
+            await w.Log(s.ProjectId, s.VersionId, "document.order", "trade", id);
+            await w.Commit();
+            return Results.NoContent();
+        });
 
         // ------------------------------------------------------------------ qualifications (was: clarifications)
         api.MapGet("/qualification-sets", async (HttpContext ctx, Db db) =>
@@ -170,8 +199,8 @@ public static class ScopeExtrasEndpoints
                     """, new { set, key, section, h = body.IsHeading, t = body.LineText, d = body.Desired });
                 // every trade of this version gets the new line
                 await w.Exec("""
-                    INSERT INTO ScopeLine (TradeId, Section, RequirementLineId, SortKey, IsHeading, LineText, Desired, ChangedBy)
-                    SELECT t.TradeId, 'baserequirement', r.RequirementLineId, r.SortKey, r.IsHeading, r.LineText, r.Desired, @u
+                    INSERT INTO ScopeLine (TradeId, Section, RequirementLineId, SortKey, IsHeading, LineText, Desired, SkipInAdjustments, Indent, ChangedBy)
+                    SELECT t.TradeId, 'baserequirement', r.RequirementLineId, r.SortKey, r.IsHeading, r.LineText, r.Desired, r.SkipInAdjustments, r.Indent, @u
                     FROM Trade t JOIN RequirementLine r ON r.RequirementLineId = @rid WHERE t.VersionId = @id AND t.ArchivedAt IS NULL
                     """, new { rid, id, u = w.User.UserId });
             }
@@ -229,13 +258,13 @@ public static class ScopeExtrasEndpoints
             var set = await OwnSet(w, id);
             var start = await w.Scalar<decimal?>("SELECT max(SortKey) FROM RequirementLine WHERE RequirementSetId = @set", new { set }) ?? 0;
             var n = await w.Exec("""
-                INSERT INTO RequirementLine (RequirementSetId, SortKey, SectionName, IsHeading, LineText, Desired)
-                SELECT @set, @start + row_number() OVER (ORDER BY l.SortKey), l.SectionName, l.IsHeading, l.LineText, l.Desired
+                INSERT INTO RequirementLine (RequirementSetId, SortKey, SectionName, IsHeading, LineText, Desired, SkipInAdjustments, Indent)
+                SELECT @set, @start + row_number() OVER (ORDER BY l.SortKey), l.SectionName, l.IsHeading, l.LineText, l.Desired, l.SkipInAdjustments, l.Indent
                 FROM RequirementLine l WHERE l.RequirementSetId = @tpl AND NOT EXISTS (SELECT 1 FROM RequirementLine x WHERE x.RequirementSetId = @set AND lower(x.LineText) = lower(l.LineText))
                 """, new { set, start, tpl = body.SetId });
             await w.Exec("""
-                INSERT INTO ScopeLine (TradeId, Section, RequirementLineId, SortKey, IsHeading, LineText, Desired, ChangedBy)
-                SELECT t.TradeId, 'baserequirement', r.RequirementLineId, r.SortKey, r.IsHeading, r.LineText, r.Desired, @u
+                INSERT INTO ScopeLine (TradeId, Section, RequirementLineId, SortKey, IsHeading, LineText, Desired, SkipInAdjustments, Indent, ChangedBy)
+                SELECT t.TradeId, 'baserequirement', r.RequirementLineId, r.SortKey, r.IsHeading, r.LineText, r.Desired, r.SkipInAdjustments, r.Indent, @u
                 FROM Trade t JOIN RequirementLine r ON r.RequirementSetId = @set
                 WHERE t.VersionId = @id AND t.ArchivedAt IS NULL AND NOT EXISTS (SELECT 1 FROM ScopeLine l WHERE l.TradeId = t.TradeId AND l.RequirementLineId = r.RequirementLineId)
                 """, new { set, id, u = w.User.UserId });
@@ -277,7 +306,7 @@ public static class ScopeExtrasEndpoints
     /// Copy-on-write: the version gets its own checklist the first time it's edited, so the company template and
     /// other versions are never changed. Its trades' base requirement lines are pointed at the copy.
     /// </summary>
-    static async Task<long> OwnSet(Work w, long versionId)
+    internal static async Task<long> OwnSet(Work w, long versionId)
     {
         var cur = await w.One<(long? set, bool tpl, string? name, int users)>("""
             SELECT v.RequirementSetId, coalesce(r.IsTemplate, false), r.SetName,
@@ -295,8 +324,8 @@ public static class ScopeExtrasEndpoints
             await w.Exec("""
                 DROP TABLE IF EXISTS mreq;
                 CREATE TEMP TABLE mreq ON COMMIT DROP AS SELECT RequirementLineId AS old, nextval(pg_get_serial_sequence('gridline.requirementline','requirementlineid')) AS new FROM RequirementLine WHERE RequirementSetId = @old;
-                INSERT INTO RequirementLine (RequirementLineId, RequirementSetId, SortKey, SectionName, IsHeading, LineText, Desired) OVERRIDING SYSTEM VALUE
-                SELECT m.new, @set, r.SortKey, r.SectionName, r.IsHeading, r.LineText, r.Desired FROM RequirementLine r JOIN mreq m ON m.old = r.RequirementLineId;
+                INSERT INTO RequirementLine (RequirementLineId, RequirementSetId, SortKey, SectionName, IsHeading, LineText, Desired, SkipInAdjustments, Indent) OVERRIDING SYSTEM VALUE
+                SELECT m.new, @set, r.SortKey, r.SectionName, r.IsHeading, r.LineText, r.Desired, r.SkipInAdjustments, r.Indent FROM RequirementLine r JOIN mreq m ON m.old = r.RequirementLineId;
                 UPDATE ScopeLine l SET RequirementLineId = m.new FROM mreq m, Trade t WHERE l.RequirementLineId = m.old AND t.TradeId = l.TradeId AND t.VersionId = @versionId;
                 """, new { old, set, versionId });
         }

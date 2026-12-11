@@ -278,8 +278,8 @@ public static class ScopeEndpoints
         await Access.ScopeKit(w, kitId);   // the kit must belong to the caller's company
         var start = await w.Scalar<decimal?>("SELECT max(SortKey) FROM ScopeLine WHERE TradeId = @tradeId AND Section = 'tradeitem'", new { tradeId }) ?? 0;
         return await w.Exec("""
-            INSERT INTO ScopeLine (TradeId, Section, SortKey, IsHeading, LineText, Desired, ChangedBy)
-            SELECT @tradeId, 'tradeitem', @start + row_number() OVER (ORDER BY k.SortKey, k.KitLineId), k.IsHeading, k.LineText, k.Desired, @u
+            INSERT INTO ScopeLine (TradeId, Section, SortKey, IsHeading, LineText, Desired, SkipInAdjustments, Indent, ChangedBy)
+            SELECT @tradeId, 'tradeitem', @start + row_number() OVER (ORDER BY k.SortKey, k.KitLineId), k.IsHeading, k.LineText, k.Desired, k.SkipInAdjustments, k.Indent, @u
             FROM ScopeKitLine k WHERE k.KitId = @kitId
               AND NOT EXISTS (SELECT 1 FROM ScopeLine l WHERE l.TradeId = @tradeId AND l.ArchivedAt IS NULL AND lower(l.LineText) = lower(k.LineText))
             """, new { tradeId, kitId, start, u = w.User.UserId });

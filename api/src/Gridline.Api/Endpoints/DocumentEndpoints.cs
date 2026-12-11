@@ -79,7 +79,7 @@ public static class DocumentEndpoints
             if (f.Length > MaxUpload) throw ApiException.Bad("The PDF is larger than 50 MB.");
             var key = Guid.NewGuid();
             var (rel, size) = await st.Save(f, $"proposals/{s.ProjectId}", key + ".pdf");
-            var docId = await w.Scalar<long>("INSERT INTO Document (PublicKey, ProjectId, TradeId, BidId, DocKind, FileName, ContentType, ByteSize, StoragePath, UploadedBy) VALUES (@key, @p, @t, @id, 'proposal', @fn, 'application/pdf', @size, @rel, @u) RETURNING DocumentId",
+            var docId = await w.Scalar<long>("INSERT INTO Document (PublicKey, ProjectId, TradeId, BidId, DocKind, FileName, ContentType, ByteSize, StoragePath, UploadedBy, ForExport, SortOrder) VALUES (@key, @p, @t, @id, 'proposal', @fn, 'application/pdf', @size, @rel, @u, true, (SELECT coalesce(max(SortOrder), 0) + 1 FROM Document WHERE TradeId = @t)) RETURNING DocumentId",
                 new { key, p = s.ProjectId, t = s.TradeId, id, fn = Path.GetFileName(f.FileName), size, rel, u = w.User.UserId });
             var rid = await w.Scalar<long>("INSERT INTO ProposalReading (BidId, DocumentId, Status, StartedBy) VALUES (@id, @docId, 'queued', @u) RETURNING ReadingId", new { id, docId, u = w.User.UserId });
             await w.Log(s.ProjectId, s.VersionId, "proposal.upload", "reading", rid, after: new { bidId = id, f.FileName });

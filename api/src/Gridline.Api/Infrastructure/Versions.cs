@@ -119,8 +119,8 @@ public static class ScopeSetup
     public static async Task AddStandardLines(Work w, long tradeId)
     {
         await w.Exec("""
-            INSERT INTO ScopeLine (TradeId, Section, RequirementLineId, SortKey, IsHeading, LineText, Desired, ChangedBy)
-            SELECT t.TradeId, 'baserequirement', r.RequirementLineId, r.SortKey, r.IsHeading, r.LineText, r.Desired, @u
+            INSERT INTO ScopeLine (TradeId, Section, RequirementLineId, SortKey, IsHeading, LineText, Desired, SkipInAdjustments, Indent, ChangedBy)
+            SELECT t.TradeId, 'baserequirement', r.RequirementLineId, r.SortKey, r.IsHeading, r.LineText, r.Desired, r.SkipInAdjustments, r.Indent, @u
             FROM Trade t JOIN ProjectVersion v ON v.VersionId = t.VersionId JOIN RequirementLine r ON r.RequirementSetId = v.RequirementSetId
             WHERE t.TradeId = @tradeId;
             INSERT INTO ScopeLine (TradeId, Section, ZoneId, SortKey, LineText, ChangedBy)

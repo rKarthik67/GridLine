@@ -18,7 +18,7 @@ public static class TradeEndpoints
     public sealed class Benchmark { public string CsiCode { get; set; } = ""; public decimal LowPerSf { get; set; } public decimal MedianPerSf { get; set; } public decimal HighPerSf { get; set; } public int Projects { get; set; } }
     public sealed class TradeDto
     {
-        public long TradeId { get; set; } public long VersionId { get; set; } public string CsiCode { get; set; } = ""; public int? CodeId { get; set; }
+        public long TradeId { get; set; } public long VersionId { get; set; } public string CsiCode { get; set; } = ""; public long? CodeId { get; set; }
         public string TradeName { get; set; } = ""; public int ScopeNo { get; set; } public long? KitId { get; set; } public long? EstimatorId { get; set; } public DateOnly? BidDueOn { get; set; }
         public decimal? LowestValue { get; set; } public decimal? CarriedValue { get; set; } public decimal Adjustment { get; set; } public decimal? BudgetValue { get; set; }
         public decimal? BudgetDelta { get; set; } public decimal? BuyoutPct { get; set; } public decimal? PlugAmount { get; set; }
@@ -79,10 +79,10 @@ public static class TradeEndpoints
     static async Task<object> Reply(Work w, long tradeId, Recalc.SummaryResult s) =>
         new { trade = await One(w.C, w.Tx, tradeId), totalsHash = s.Hash, matched = s.Matched };
 
-    public sealed record TradeIn(string? CsiCode, string? TradeName, int? CodeId, decimal? BudgetValue, long? KitId, long? EstimatorId, DateOnly? BidDueOn);
+    public sealed record TradeIn(string? CsiCode, string? TradeName, long? CodeId, decimal? BudgetValue, long? KitId, long? EstimatorId, DateOnly? BidDueOn);
     public sealed class TradePatch
     {
-        public string? TradeName { get; set; } public string? CsiCode { get; set; } public int? CodeId { get; set; } public decimal? Adjustment { get; set; }
+        public string? TradeName { get; set; } public string? CsiCode { get; set; } public long? CodeId { get; set; } public decimal? Adjustment { get; set; }
         public decimal? PlugAmount { get; set; } public bool? ClearPlug { get; set; } public decimal? BudgetValue { get; set; } public bool? ClearBudget { get; set; }
         public string? ClientNote { get; set; } public string? TeamNote { get; set; } public long? EstimatorId { get; set; } public DateOnly? BidDueOn { get; set; }
         public int? SortOrder { get; set; } public int? RowRev { get; set; } public string? ClientHash { get; set; }
@@ -152,7 +152,7 @@ public static class TradeEndpoints
             await using var w = await Work.Begin(ctx);
             var s = await Access.Trade(w, id);
             await CheckRev(w, "Trade", "TradeId", id, body.RowRev);
-            string? code = null, title = body.TradeName; int? codeId = body.CodeId;
+            string? code = null, title = body.TradeName; long? codeId = body.CodeId;
             if (body.CsiCode is not null) (code, title, codeId) = await ResolveCode(w, body.CsiCode, body.TradeName, body.CodeId);
             if (title is not null && string.IsNullOrWhiteSpace(title)) throw ApiException.Bad("Trade name can't be empty.");
             var before = await w.One<dynamic>("SELECT Adjustment, PlugAmount, BudgetValue, ClientNote, TeamNote, TradeName FROM Trade WHERE TradeId = @id", new { id });
@@ -376,17 +376,17 @@ public static class TradeEndpoints
             """, new { tradeId, partnerId, personId, name, state, posted = body.BaseAmount is not null && state is not ("invited" or "bidding" or "declined"), body.BaseAmount, source, u = w.User.UserId });
     }
 
-    static async Task<(string code, string title, int? codeId)> ResolveCode(Work w, string? csi, string? title, int? codeId)
+    internal static async Task<(string code, string title, long? codeId)> ResolveCode(Work w, string? csi, string? title, long? codeId)
     {
         var code = NormaliseCsi(csi);
-        if (codeId is int cid)
+        if (codeId is long cid)
         {
             var row = await w.One<(string, string)>("SELECT CsiCode, CodeTitle FROM WorkCode WHERE CodeId = @cid", new { cid });
             if (row.Item1 is null) throw ApiException.Bad("Unknown CSI code.");
             return (row.Item1, string.IsNullOrWhiteSpace(title) ? row.Item2 : title.Trim(), cid);
         }
         if (code is null) throw ApiException.Bad("A CSI code like '08 44 00' is required.");
-        var match = await w.One<(int id, string t)>("""
+        var match = await w.One<(long id, string t)>("""
             SELECT w.CodeId, w.CodeTitle FROM WorkCode w JOIN CodeGroup g ON g.GroupId = w.GroupId JOIN CodeEdition e ON e.EditionId = g.EditionId
             WHERE w.CsiCode = @code ORDER BY e.IsCurrent DESC LIMIT 1
             """, new { code });

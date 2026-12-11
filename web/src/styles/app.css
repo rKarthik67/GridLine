@@ -1111,3 +1111,19 @@ table.resbase{border-collapse:collapse;width:100%;margin-top:6px;font-size:12.5p
 .applyrow .inp{height:30px}
 .dg tr.grp2>td{background:var(--soft);font-weight:700}
 @media (max-width:900px){.xpanel{grid-template-columns:1fr}}
+
+/* DataGrid autoHeight: cells wrap and the row grows to the tallest cell (Scope match, template editor) */
+.xgrid.autoh .rgCell{white-space:normal;line-height:18px;word-break:break-word}
+.xgrid.autoh .rgCell .tx{white-space:normal;overflow:visible;text-overflow:clip;min-width:0}
+.xgrid.autoh .rgCell .ch{white-space:normal;overflow:visible;text-overflow:clip;line-height:16px}
+.xgrid.autoh .rgCell.a-r{white-space:nowrap}
+/* template editor grid */
+.xgrid.tpl .rgCell.ind1{padding-left:26px}.xgrid.tpl .rgCell.ind2{padding-left:44px}.xgrid.tpl .rgCell.ind3{padding-left:62px}.xgrid.tpl .rgCell.ind4{padding-left:80px}.xgrid.tpl .rgCell.ind5,.xgrid.tpl .rgCell.ind6{padding-left:98px}
+.xgrid.tpl .rgCell .indm{color:#9aa89e;margin-right:4px}
+.xgrid.tpl .rgRow.exrow .rgCell.itm .tx{color:var(--muted)}
+.xgrid.tpl .rgCell input[type=checkbox]{pointer-events:none}
+.tform{padding:14px 16px}
+.tform .tgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px 16px;align-items:start}
+.tform .tgrid .wide{grid-column:1/-1}
+.tform .field{display:flex;flex-direction:column;gap:4px}
+.tlist td{vertical-align:middle}

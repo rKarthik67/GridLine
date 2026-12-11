@@ -9,9 +9,10 @@ import { ADMIN_PAGES, PageHead, Shell, type AdminKey } from '../../components/Sh
 import { Icon } from '../../components/Icon'
 import { Drawer, EditCell, Kpi, Loading, Modal, Tabs, toNum, useAction } from '../../components/ui'
 import { useLookups } from '../../app/hooks'
-import { date, money } from '../../app/format'
+import { date } from '../../app/format'
 import { describe } from '../../app/verbs'
 import { useToast } from '../../app/toast'
+import { TemplateLibrary } from './TemplateLibrary'
 
 export default function Admin() {
   const { section } = useParams(); const nav = useNavigate()
@@ -26,7 +27,7 @@ export default function Admin() {
         {key === 'people' && <People />}
         {key === 'partners' && <Partners />}
         {key === 'staff' && <Staff />}
-        {key === 'templates' && <Templates />}
+        {key === 'templates' && <TemplateLibrary preconTasks={<PreconTasks />} />}
         {key === 'audit' && <Audit />}
       </div>
     </div>
@@ -37,7 +38,7 @@ const DESC: Record<AdminKey, string> = {
   people: 'Who can sign in and what they can do. Invite estimators, managers, viewers and other administrators by email.',
   partners: 'The subcontractors and suppliers you invite to bid. New names typed on a bid board are added here automatically.',
   staff: 'Employees for crew plans and precon teams, and the employee roles with their default posting rates.',
-  templates: 'Scope kits, base requirement checklists, cost kits, qualification sets and precon tasks that new projects start from.',
+  templates: 'Your company\'s own templates: trade scope, general scope, clarifications and expenses, plus the precon task list. Other companies never see them.',
   audit: 'Everything that changed across the company: who did what, when, on which project.',
 }
 
@@ -254,37 +255,19 @@ function RoleForm({ busy, onSave }: { busy: boolean; onSave(b: object): void }) 
 // ------------------------------------------------------------------ template library
 interface Tpl { id: number; name: string; lines: number; isActive?: boolean; isTemplate?: boolean; isDefault?: boolean; area?: string; csiCode?: string | null; used?: number; sortOrder?: number }
 interface TplData { scopeKits: Tpl[]; requirementSets: Tpl[]; costKits: Tpl[]; qualificationSets: Tpl[]; preconTasks: Tpl[] }
-function Templates() {
+function PreconTasks() {
   const qc = useQueryClient(); const { run } = useAction()
   const { data } = useQuery({ queryKey: ['admin', 'templates'], queryFn: () => api.get<TplData>('/admin/templates') })
-  const [view, setView] = useState<{ kind: string; t: Tpl } | null>(null)
   const reload = () => { qc.invalidateQueries({ queryKey: ['admin', 'templates'] }); qc.invalidateQueries({ queryKey: ['lookups'] }) }
-  if (!data) return <Loading what="templates" />
-  const patch = async (kind: string, t: Tpl, body: object) => { if (await run(() => api.patch(`/admin/templates/${kind}/${t.id}`, body), 'Saved')) reload() }
-  const Section = ({ kind, title, rows, desc, extra }: { kind: string; title: string; rows: Tpl[]; desc: string; extra?: (t: Tpl) => React.ReactNode }) => <div className="card" style={{ marginBottom: 12 }}>
-    <div className="ch"><h3>{title}</h3><span className="muted">{desc}</span></div>
-    <div className="gw auto"><table className="dg" style={{ width: '100%' }}><thead><tr><th>Name</th><th className="r">Lines</th>{extra && <th />}<th>Status</th><th /></tr></thead>
-      <tbody>{rows.map(t => <tr key={t.id}><td><EditCell value={t.name} onSave={v => v.trim() && patch(kind, t, { name: v })} /></td><td className="n">{t.lines}</td>{extra && <td>{extra(t)}</td>}
-        <td>{'isActive' in t ? <label className="check" style={{ fontSize: 12 }}><button className="tog" role="switch" aria-checked={t.isActive !== false} onClick={() => patch(kind, t, { isActive: t.isActive === false })} /> {t.isActive === false ? 'off' : 'on'}</label>
-          : 'isDefault' in t ? <label className="check" style={{ fontSize: 12 }}><input type="checkbox" checked={!!t.isDefault} onChange={e => patch(kind, t, { isDefault: e.target.checked })} /> applied to new projects</label> : <span className="tag g">template</span>}</td>
-        <td style={{ textAlign: 'right' }}>{kind !== 'precon-task' && <button className="btn sm g" onClick={() => setView({ kind, t })}><Icon name="eye" size="s" />View lines</button>}</td></tr>)}
-        {!rows.length && <tr><td colSpan={5}><div className="empty">None yet.</div></td></tr>}</tbody></table></div></div>
-  return <>
-    <Section kind="scope-kit" title="Scope kits" rows={data.scopeKits} desc="Trade scope line templates applied to a trade in Scope match." extra={t => <span className="code">{t.csiCode ?? ''}</span>} />
-    <Section kind="requirement-set" title="Base requirement checklists" rows={data.requirementSets} desc="The general scope every trade partner answers; a new project starts from the first one." extra={t => <span className="muted">{t.used} version{t.used === 1 ? '' : 's'} use it</span>} />
-    <Section kind="cost-kit" title="Cost kits" rows={data.costKits} desc="Starter lines for Precon services and Project overheads." extra={t => <span className="tag n">{t.area === 'precon' ? 'Precon services' : 'Project overheads'}</span>} />
-    <Section kind="qualification-set" title="Qualification sets" rows={data.qualificationSets} desc="Assumptions, exclusions and qualifications added to a trade in one go." />
-    <Section kind="precon-task" title="Precon tasks" rows={data.preconTasks} desc="The task columns on Precon services; ticked ones are on every new version." />
-    {view && <TemplateLines kind={view.kind} t={view.t} onClose={() => setView(null)} />}
-  </>
-}
-function TemplateLines({ kind, t, onClose }: { kind: string; t: Tpl; onClose(): void }) {
-  const { data } = useQuery({ queryKey: ['admin', 'template-lines', kind, t.id], queryFn: () => api.get<{ lineId: number; sortKey: number; section?: string | null; isHeading?: boolean; text: string; desired?: string | null; qty?: number | null; uom?: string | null; rate?: number | null }[]>(`/admin/templates/${kind}/${t.id}/lines`) })
-  return <Drawer onClose={onClose} head={<div><h3 style={{ margin: 0 }}>{t.name}</h3><small className="muted">{t.lines} lines · edit lines on a project and save back as a template in a later release</small></div>}>
-    {!data ? <Loading what="lines" /> : <div className="gw auto"><table className="dg" style={{ width: '100%' }}><thead><tr><th>#</th><th>{kind === 'cost-kit' ? 'Category' : 'Section'}</th><th>Text</th><th>{kind === 'cost-kit' ? 'Qty · unit · rate' : 'Desired'}</th></tr></thead>
-      <tbody>{data.map((l, i) => <tr key={l.lineId} className={l.isHeading ? 'grp' : ''}><td className="n mut">{l.isHeading ? '' : i + 1}</td><td>{l.section ?? ''}</td><td style={{ whiteSpace: 'normal' }}>{l.text}</td>
-        <td>{kind === 'cost-kit' ? `${l.qty ?? ''} ${l.uom ?? ''} ${l.rate != null ? money(l.rate, 2) : ''}` : l.desired ?? ''}</td></tr>)}</tbody></table></div>}
-  </Drawer>
+  if (!data) return null
+  const patch = async (t: Tpl, body: object) => { if (await run(() => api.patch(`/admin/templates/precon-task/${t.id}`, body), 'Saved')) reload() }
+  return <div className="card">
+    <div className="ch"><h3>Precon tasks</h3><span className="muted">The task columns on Precon services; ticked ones are on every new version.</span></div>
+    <div className="gw auto"><table className="dg" style={{ width: '100%' }}><thead><tr><th>Name</th><th>Status</th><th>New versions</th></tr></thead>
+      <tbody>{data.preconTasks.map(t => <tr key={t.id}><td><EditCell value={t.name} onSave={v => v.trim() && patch(t, { name: v })} /></td>
+        <td><label className="check" style={{ fontSize: 12 }}><button className="tog" role="switch" aria-checked={t.isActive !== false} onClick={() => patch(t, { isActive: t.isActive === false })} /> {t.isActive === false ? 'off' : 'on'}</label></td>
+        <td><label className="check" style={{ fontSize: 12 }}><input type="checkbox" checked={!!t.isDefault} onChange={e => patch(t, { isDefault: e.target.checked })} /> on every new version</label></td></tr>)}
+        {!data.preconTasks.length && <tr><td colSpan={3}><div className="empty">None yet.</div></td></tr>}</tbody></table></div></div>
 }
 
 // ------------------------------------------------------------------ audit

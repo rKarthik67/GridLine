@@ -11,7 +11,7 @@ namespace Gridline.Endpoints;
 /// </summary>
 public static class TeamEndpoints
 {
-    public sealed record MemberIn(long? StaffId, int? StaffRoleId, string? RoleLabel, string? TeamGroup, decimal? HourlyCost, decimal? QuotedPct,
+    public sealed record MemberIn(long? StaffId, long? StaffRoleId, string? RoleLabel, string? TeamGroup, decimal? HourlyCost, decimal? QuotedPct,
                                   decimal? RelocationCost, string? Note, long? MoveAfterId, int? RowRev, bool? ClearStaff,
                                   decimal? BuildHours, decimal? CloseoutHours);
     public sealed record HoursIn(List<HourCell> Cells);
@@ -242,14 +242,14 @@ public static class TeamEndpoints
             if (!Groups.Contains(group)) throw ApiException.Bad("Team must be operations, siteops or corporate.");
             if (body.QuotedPct is < 0 or > 1000) throw ApiException.Bad("% quoted must be between 0 and 1000.");
             if (body.HourlyCost is < 0) throw ApiException.Bad("The posting rate can't be negative.");
-            var role = body.RoleLabel?.Trim(); decimal? cost = body.HourlyCost; int? roleId = body.StaffRoleId;
+            var role = body.RoleLabel?.Trim(); decimal? cost = body.HourlyCost; long? roleId = body.StaffRoleId;
             if (body.StaffId is long sid)
             {
-                var st = await w.One<(string name, int? roleId, decimal? cost, string? roleName)>("SELECT s.FullName, s.StaffRoleId, s.HourlyCost, r.RoleName FROM Staff s LEFT JOIN StaffRole r ON r.StaffRoleId = s.StaffRoleId WHERE s.StaffId = @sid AND s.CompanyId = @cid", new { sid, cid = w.User.CompanyId });
+                var st = await w.One<(string name, long? roleId, decimal? cost, string? roleName)>("SELECT s.FullName, s.StaffRoleId, s.HourlyCost, r.RoleName FROM Staff s LEFT JOIN StaffRole r ON r.StaffRoleId = s.StaffRoleId WHERE s.StaffId = @sid AND s.CompanyId = @cid", new { sid, cid = w.User.CompanyId });
                 if (st.name is null) throw ApiException.Bad("Unknown staff member.");
                 role ??= st.roleName; cost ??= st.cost; roleId ??= st.roleId;
             }
-            if (roleId is int rid)
+            if (roleId is long rid)
             {
                 var r = await w.One<(string name, decimal? rate)>("SELECT RoleName, DefaultRate FROM StaffRole WHERE StaffRoleId = @rid AND CompanyId = @cid", new { rid, cid = w.User.CompanyId });
                 if (r.name is null) throw ApiException.Bad("Unknown employee role.");
@@ -283,10 +283,10 @@ public static class TeamEndpoints
                 var b = await w.Scalar<decimal?>("SELECT min(SortKey) FROM TeamMember WHERE ProjectId = @p AND SortKey > coalesce(@a, -1e9) AND TeamMemberId <> @id", new { p = s.ProjectId, a, id });
                 key = a is null ? (b ?? 1) - 1 : b is null ? a + 1 : Math.Round((a.Value + b.Value) / 2, 4);
             }
-            decimal? cost = body.HourlyCost; int? roleId = body.StaffRoleId; string? role = body.RoleLabel;
+            decimal? cost = body.HourlyCost; long? roleId = body.StaffRoleId; string? role = body.RoleLabel;
             if (body.StaffId is long sid && body.HourlyCost is null)
             {   // Change employee: take the person's posting rate and role (was: cmdSelectEmployee)
-                var st = await w.One<(decimal? cost, int? roleId, string? roleName)>("SELECT s.HourlyCost, s.StaffRoleId, r.RoleName FROM Staff s LEFT JOIN StaffRole r ON r.StaffRoleId = s.StaffRoleId WHERE s.StaffId = @sid AND s.CompanyId = @cid", new { sid, cid = w.User.CompanyId });
+                var st = await w.One<(decimal? cost, long? roleId, string? roleName)>("SELECT s.HourlyCost, s.StaffRoleId, r.RoleName FROM Staff s LEFT JOIN StaffRole r ON r.StaffRoleId = s.StaffRoleId WHERE s.StaffId = @sid AND s.CompanyId = @cid", new { sid, cid = w.User.CompanyId });
                 if (st.cost is null && st.roleId is null && st.roleName is null) throw ApiException.Bad("Unknown staff member.");
                 cost = st.cost; roleId ??= st.roleId; role ??= st.roleName;
             }
@@ -519,10 +519,10 @@ public static class TeamEndpoints
             await Access.CostKit(w, body.CostKitId);
             var area = await w.Scalar<string?>("SELECT Area::text FROM CostKit WHERE CostKitId = @k", new { k = body.CostKitId }) ?? throw ApiException.Bad("Unknown cost template.");
             var n = await w.Exec("""
-                INSERT INTO CostLine (VersionId, Area, CategoryName, ItemName, SortKey, Qty, UomCode, Rate, ChangedBy)
+                INSERT INTO CostLine (VersionId, Area, CategoryName, ItemName, SortKey, Qty, UomCode, Rate, CsiCode, IsBillable, ChangedBy)
                 SELECT @id, k.Area, i.CategoryName, i.ItemName,
                        (SELECT coalesce(max(SortKey), 0) FROM CostLine WHERE VersionId = @id AND Area = k.Area) + row_number() OVER (ORDER BY i.SortOrder, i.CostKitItemId),
-                       coalesce(i.DefaultQty, 0), i.UomCode, coalesce(i.DefaultRate, 0), @u
+                       coalesce(i.DefaultQty, 0), i.UomCode, coalesce(i.DefaultRate, 0), i.CsiCode, i.IsBillable, @u
                 FROM CostKit k JOIN CostKitItem i ON i.CostKitId = k.CostKitId
                 WHERE k.CostKitId = @k AND NOT EXISTS (SELECT 1 FROM CostLine c WHERE c.VersionId = @id AND c.Area = k.Area AND lower(c.ItemName) = lower(i.ItemName))
                 """, new { id, k = body.CostKitId, u = w.User.UserId });

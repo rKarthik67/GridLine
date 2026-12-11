@@ -225,16 +225,16 @@ public static class ImportService
                 FROM impreq r JOIN needreq t ON t.CsiCode = r.code WHERE NOT r.isheading;
                 """, p);
         await w.Exec("""
-            INSERT INTO ScopeLine (TradeId, Section, RequirementLineId, SortKey, IsHeading, LineText, Desired, ChangedBy)
-            SELECT t.TradeId, 'baserequirement', r.RequirementLineId, r.SortKey, r.IsHeading, r.LineText, r.Desired, @u
+            INSERT INTO ScopeLine (TradeId, Section, RequirementLineId, SortKey, IsHeading, LineText, Desired, SkipInAdjustments, Indent, ChangedBy)
+            SELECT t.TradeId, 'baserequirement', r.RequirementLineId, r.SortKey, r.IsHeading, r.LineText, r.Desired, r.SkipInAdjustments, r.Indent, @u
             FROM needreq t JOIN ProjectVersion v ON v.VersionId = @vid JOIN RequirementLine r ON r.RequirementSetId = v.RequirementSetId
             WHERE NOT EXISTS (SELECT 1 FROM impreq LIMIT 1);
 
             INSERT INTO ScopeLine (TradeId, Section, ZoneId, SortKey, LineText, ChangedBy)
             SELECT t.TradeId, 'zone', z.ZoneId, z.SortOrder, z.ZoneName, @u FROM needreq t JOIN Zone z ON z.VersionId = @vid;
 
-            INSERT INTO ScopeLine (TradeId, Section, SortKey, IsHeading, LineText, Desired, ChangedBy)
-            SELECT t.TradeId, 'tradeitem', row_number() OVER (PARTITION BY t.TradeId ORDER BY k.SortKey, k.KitLineId), k.IsHeading, k.LineText, k.Desired, @u
+            INSERT INTO ScopeLine (TradeId, Section, SortKey, IsHeading, LineText, Desired, SkipInAdjustments, Indent, ChangedBy)
+            SELECT t.TradeId, 'tradeitem', row_number() OVER (PARTITION BY t.TradeId ORDER BY k.SortKey, k.KitLineId), k.IsHeading, k.LineText, k.Desired, k.SkipInAdjustments, k.Indent, @u
             FROM needreq t JOIN ScopeKitLine k ON k.KitId = t.KitId;
             """, p);
         Lap("scope lines");
@@ -271,13 +271,13 @@ public static class ImportService
                 SELECT StaffId, HourlyCost, BillRate FROM Staff WHERE CompanyId = @cid AND (lower(FullName) = lower(@n)
                    OR lower(left(FullName, 1) || '. ' || split_part(FullName, ' ', 2)) = lower(@n)) LIMIT 1
                 """, new { n = c.Member, cid = w.User.CompanyId });
-            var role = await w.One<(int id, decimal? rate)>("SELECT StaffRoleId, DefaultRate FROM StaffRole WHERE CompanyId = @cid AND lower(RoleName) = lower(@r) LIMIT 1", new { r = c.Role, cid = w.User.CompanyId });
+            var role = await w.One<(long id, decimal? rate)>("SELECT StaffRoleId, DefaultRate FROM StaffRole WHERE CompanyId = @cid AND lower(RoleName) = lower(@r) LIMIT 1", new { r = c.Role, cid = w.User.CompanyId });
             var bill = c.Rate ?? staff.bill ?? role.rate;
             var mid = await w.Scalar<long>("""
                 INSERT INTO TeamMember (ProjectId, StaffId, StaffRoleId, RoleLabel, SortKey, HourlyCost, BillRate, Note, QuotedPct, TeamGroup)
                 VALUES (@projectId, @sid, @rid, @role, @key, @cost, @bill, @note,
                         CASE WHEN @cost > 0 AND @bill > 0 THEN round(@bill / @cost * 100, 3) ELSE 100 END, coalesce((SELECT TeamGroup FROM Staff WHERE StaffId = @sid), 'operations')) RETURNING TeamMemberId
-                """, new { projectId, sid = staff.id == 0 ? (long?)null : staff.id, rid = role.id == 0 ? (int?)null : role.id, role = c.Role, key = key++,
+                """, new { projectId, sid = staff.id == 0 ? (long?)null : staff.id, rid = role.id == 0 ? (long?)null : role.id, role = c.Role, key = key++,
                            cost = staff.cost ?? (bill is decimal b ? Rules.R2(b * 0.55m) : null), bill,
                            note = c.Member is null or "TBA" ? (c.PerDiem ? "TBA · per diem" : "TBA") : (c.PerDiem ? "per diem" : null) });
             var hours = Math.Min(80, Rules.R2(c.Fte * 40));
