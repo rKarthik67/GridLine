@@ -147,8 +147,8 @@ export default function CrewPlan({ project, version }: { project: ProjectDetail;
                 {period === 'week' ? <>W{ws[0].weekNo}<div className="muted">{fmtWeek(ws[0].startsOn)}</div></> : <>{new Date(ws[0].startsOn + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', year: '2-digit' })}<div className="muted">{ws.length} wks</div></>}</th>)}
             {tab === 'loader' && <th className="r">Total hrs</th>}</tr></thead>
         <tbody>{groups.map(([g, list]) => { const col = collapsed.has(g), span = 2 + (tab === 'members' ? cols.length : buckets.length + 1)
-          return [<tr key={g} className="grp"><td colSpan={span}><button className={`tgl ${col ? 'c' : ''}`} onClick={() => setCollapsed(s => { const n = new Set(s); n.has(g) ? n.delete(g) : n.add(g); return n })}><Icon name="chev" size="s" /></button>
-              <b>{groupName(g)}</b> <span className="cnt">({list.length})</span></td></tr>,
+          return [<tr key={g} className="grp"><td colSpan={span}><span className="pin-l"><button className={`tgl ${col ? 'c' : ''}`} onClick={() => setCollapsed(s => { const n = new Set(s); n.has(g) ? n.delete(g) : n.add(g); return n })}><Icon name="chev" size="s" /></button>
+              <b>{groupName(g)}</b> <span className="cnt">({list.length})</span></span></td></tr>,
             ...(col ? [] : list.map(m => <tr key={m.teamMemberId} onContextMenu={e => menu(e, m)} draggable={canEdit} onDragStart={() => setDrag(m.teamMemberId)} onDragOver={e => { if (drag) e.preventDefault() }} onDrop={() => dropOn(m)} style={drag === m.teamMemberId ? { opacity: .4 } : undefined}>
               <td className="st" style={{ left: 0 }}>{canEdit && <span className="grip" title="Drag to reorder">⠿</span>}{name(m)}</td><td className="st edge mut" style={{ left: 240 }}>{m.isTba ? (m.roleName ?? m.roleLabel) : m.roleLabel}</td>
               {tab === 'members' ? cols.map(c => <td key={c.key} className="n">{memberCell(m, c)}</td>)
@@ -160,7 +160,7 @@ export default function CrewPlan({ project, version }: { project: ProjectDetail;
                         else run(() => api.put<CrewData>(`/crew/${m.teamMemberId}/month-hours`, { monthNo: k, hours: x })).then(put) }} /> : (h || '')}</td> })}
                   <td className="n"><b>{num(m.totalHours)}</b></td></>}
             </tr>)),
-            ...(canEdit && !col ? [<tr key={g + 'add'} className="addrow"><td colSpan={span}><button className="btn sm g" onClick={() => setModal({ kind: 'add', group: g })}><Icon name="plus" size="s" />Add team member</button></td></tr>] : [])] })}
+            ...(canEdit && !col ? [<tr key={g + 'add'} className="addrow"><td colSpan={span}><span className="pin-l"><button className="btn sm g" onClick={() => setModal({ kind: 'add', group: g })}><Icon name="plus" size="s" />Add team member</button></span></td></tr>] : [])] })}
         </tbody>
         <tfoot><tr><td className="st" style={{ left: 0 }}><b>Σ Total</b></td><td className="st edge" style={{ left: 240 }} />
           {tab === 'members' ? cols.map(c => <td key={c.key} className="n">{c.total ? f(members.reduce((s, m) => s + (c.get(m) ?? 0), 0), c.fmt) : ''}</td>)

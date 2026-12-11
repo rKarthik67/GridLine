@@ -406,7 +406,9 @@ public static class TradeEndpoints
     public static async Task CheckRev(Work w, string table, string key, long id, int? rowRev)
     {
         if (rowRev is null) return;
-        var cur = await w.One<(int rev, string? who)>($"SELECT x.RowRev, (SELECT u.GivenName || ' ' || u.FamilyName FROM AppUser u WHERE u.UserId = x.ChangedBy) FROM {table} x WHERE x.{key} = @id FOR UPDATE", new { id });
+        // Not every table has ChangedBy (TeamMember, PreconMember, PriceOption, ProvisionalSum, UnitRate don't),
+        // so read it through to_jsonb: missing column → null → "Someone".
+        var cur = await w.One<(int rev, string? who)>($"SELECT x.RowRev, (SELECT u.GivenName || ' ' || u.FamilyName FROM AppUser u WHERE u.UserId = (to_jsonb(x) ->> 'changedby')::bigint) FROM {table} x WHERE x.{key} = @id FOR UPDATE", new { id });
         if (cur.rev != 0 && cur.rev != rowRev) throw ApiException.Clash(cur.who ?? "Someone");
     }
 }

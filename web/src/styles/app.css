@@ -517,6 +517,8 @@ table.dg.bs{border-collapse:separate}
 .dg tr.grp .tgl{border:0;background:none;cursor:pointer;color:var(--primary);vertical-align:-3px;margin-right:4px;padding:0;transition:transform .15s}
 .dg tr.grp .tgl.c{transform:rotate(-90deg)}
 .dg tr.grp .cnt{color:var(--muted);font-weight:600}
+/* Group heading / add row in a colspan cell: keep the label in view when the grid scrolls sideways */
+.dg .pin-l{position:sticky;left:10px;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 .bs tbody tr:hover td{background:#f7f8f4}
 .bs tr.unres td.st:first-child{box-shadow:inset 3px 0 0 #b33632}
 .trc{display:flex;align-items:center;gap:7px;min-width:0}
