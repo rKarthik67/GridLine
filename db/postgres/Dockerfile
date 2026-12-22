@@ -3,7 +3,8 @@
 # same data volume: Alpine (musl) and Debian (glibc) sort text differently, which can silently corrupt
 # text indexes. See docs/08-preconic-ai-rag-plan.md §17.3.
 FROM postgres:17-alpine
-RUN apk add --no-cache --virtual .build git build-base clang llvm \
+# with_llvm=no: skip the optional JIT bitcode, which needs the exact clang version postgres was built with
+RUN apk add --no-cache --virtual .build git build-base \
  && git clone --depth 1 --branch v0.8.0 https://github.com/pgvector/pgvector.git /tmp/pgvector \
- && cd /tmp/pgvector && make OPTFLAGS="" && make install \
+ && cd /tmp/pgvector && make OPTFLAGS="" with_llvm=no && make install with_llvm=no \
  && rm -rf /tmp/pgvector && apk del .build
