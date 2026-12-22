@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preconic Assistant</title>
+<style>
+  :root {
+    --primary: #27624d; --primary-d: #1d4a3a; --primary-50: #eef5f1; --primary-100: #d3e6dc;
+    --ink: #17211c; --ink2: #3d4a43; --muted: #6b7871; --line: #e3e8e5; --soft: #f4f7f5; --bg: #fafbfa;
+    --bad: #c0392b; --accent: #d8ef58;
+    --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
+  button { font: inherit; cursor: pointer; }
+  input, select, textarea { font: inherit; color: inherit; }
+  .hidden { display: none !important; }
+
+  /* ---- sign in */
+  #login { height: 100%; display: grid; place-items: center; padding: 16px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 28px; width: 100%; max-width: 380px; box-shadow: 0 8px 30px #17211c12; }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .logo { width: 34px; height: 34px; border-radius: 9px; background: var(--primary); color: var(--accent); display: grid; place-items: center; font-weight: 800; }
+  .brand b { font-size: 16px; } .brand small { display: block; color: var(--muted); font-size: 12px; }
+  label { display: block; font-size: 12px; font-weight: 700; color: var(--ink2); margin: 14px 0 4px; }
+  .inp { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: #fff; }
+  .inp:focus { outline: 2px solid var(--primary-100); border-color: var(--primary); }
+  .btn { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 7px 12px; font-weight: 600; color: var(--ink); }
+  .btn:hover { background: var(--soft); }
+  .btn.p { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .btn.p:hover { background: var(--primary-d); }
+  .btn:disabled { opacity: .55; cursor: default; }
+  .err { color: var(--bad); font-size: 13px; margin-top: 10px; min-height: 18px; }
+  .note { color: var(--muted); font-size: 12px; margin-top: 14px; }
+
+  /* ---- layout */
+  #app { height: 100%; display: grid; grid-template-columns: 290px 1fr; }
+  aside { background: #fff; border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  .side-top { padding: 16px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; }
+  .badge { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; color: var(--primary); background: var(--primary-50); border: 1px solid var(--primary-100); border-radius: 999px; padding: 2px 9px; margin-top: 8px; align-self: flex-start; }
+  .badge.off { color: var(--bad); background: #fdf0ee; border-color: #f3c9c3; }
+  .side-sec { padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .side-sec label:first-child { margin-top: 0; }
+  .hist { flex: 1; overflow: auto; padding: 8px; display: flex; flex-direction: column; gap: 2px; min-height: 0; }
+  .hist-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+  .seg button { border: 0; background: #fff; font-size: 11px; padding: 3px 8px; color: var(--muted); font-weight: 700; text-transform: none; letter-spacing: 0; }
+  .seg button[aria-pressed="true"] { background: var(--primary); color: #fff; }
+  .hrow { display: flex; align-items: center; gap: 4px; border-radius: 8px; padding: 6px 6px 6px 10px; border: 1px solid transparent; }
+  .hrow:hover { background: var(--soft); }
+  .hrow.on { background: var(--primary-50); border-color: var(--primary-100); }
+  .hrow .t { flex: 1; min-width: 0; background: none; border: 0; padding: 0; text-align: left; }
+  .hrow .t b { display: block; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hrow .t span { font-size: 11px; color: var(--muted); }
+  .hrow .a { display: flex; gap: 2px; opacity: 0; } .hrow:hover .a, .hrow.on .a { opacity: 1; }
+  .ib { border: 0; background: none; border-radius: 6px; width: 26px; height: 26px; display: grid; place-items: center; color: var(--muted); }
+  .ib:hover { background: #fff; color: var(--ink); } .ib.on { color: var(--primary); }
+  .side-foot { padding: 12px 16px; border-top: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); }
+
+  main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .top { display: flex; align-items: center; gap: 10px; padding: 12px 22px; border-bottom: 1px solid var(--line); background: #fff; }
+  .top h1 { font-size: 15px; margin: 0; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ctx { font-size: 12px; font-weight: 600; color: var(--primary); background: var(--primary-50); border: 1px solid var(--primary-100); border-radius: 8px; padding: 3px 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 50%; }
+  #messages { flex: 1; overflow: auto; padding: 22px; display: flex; flex-direction: column; gap: 16px; }
+  .welcome { margin: auto; max-width: 620px; text-align: center; color: var(--muted); }
+  .welcome h2 { color: var(--ink); font-size: 20px; margin: 0 0 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 18px; }
+  .chip { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 7px 14px; font-size: 13px; color: var(--ink2); }
+  .chip:hover { border-color: var(--primary); color: var(--primary); }
+  .msg { display: flex; flex-direction: column; gap: 6px; max-width: 860px; width: 100%; }
+  .msg.user { align-self: flex-end; align-items: flex-end; }
+  .msg .bubble { border-radius: 12px; padding: 10px 14px; word-break: break-word; }
+  .msg.user .bubble { background: var(--primary); color: #fff; white-space: pre-wrap; border-bottom-right-radius: 3px; max-width: 75%; }
+  .msg.assistant .bubble { background: #fff; border: 1px solid var(--line); border-bottom-left-radius: 3px; }
+  .where { font-size: 11px; color: var(--muted); font-weight: 600; }
+  .status { color: var(--muted); font-style: italic; font-size: 12.5px; display: flex; align-items: center; gap: 8px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--primary); animation: pulse 1s infinite ease-in-out; }
+  @keyframes pulse { 0%,100% { opacity: .25 } 50% { opacity: 1 } }
+  .cites { display: flex; flex-wrap: wrap; gap: 6px; }
+  .cite { font-size: 11.5px; font-weight: 600; color: var(--primary); border: 1px solid var(--primary-100); background: #fff; border-radius: 7px; padding: 2px 9px; text-decoration: none; }
+  .cite:hover { background: var(--primary-50); }
+  .cite.doc { color: var(--ink2); border-color: var(--line); background: var(--soft); }
+  .tools { display: flex; align-items: center; gap: 4px; }
+  .tools .ib.on { color: var(--primary); }
+  .error { color: var(--bad); font-size: 13px; }
+  .details { font-family: var(--mono); font-size: 11.5px; background: #fbfcfb; border: 1px dashed var(--line); border-radius: 8px; padding: 8px 10px; color: var(--ink2); max-height: 260px; overflow: auto; }
+  .details summary { cursor: pointer; font-family: system-ui, sans-serif; font-weight: 700; color: var(--muted); font-size: 11.5px; }
+  .details .ev { white-space: pre-wrap; } .details .ms { color: var(--muted); display: inline-block; min-width: 54px; }
+  .bar { display: flex; gap: 10px; align-items: flex-end; padding: 14px 22px 18px; border-top: 1px solid var(--line); background: #fff; }
+  .bar textarea { flex: 1; resize: none; max-height: 160px; min-height: 44px; }
+
+  /* markdown */
+  .md > * + * { margin-top: 8px; }
+  .md p, .md ul, .md ol { margin: 0; } .md ul, .md ol { padding-left: 20px; }
+  .md h3, .md h4, .md h5 { margin: 6px 0 0; font-size: 14px; }
+  .md code { font-family: var(--mono); font-size: 12px; background: var(--soft); border-radius: 4px; padding: 0 4px; }
+  .md pre { background: var(--soft); border-radius: 8px; padding: 10px; overflow: auto; }
+  .md .tbl { overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+  .md table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  .md th, .md td { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+  .md th { background: var(--soft); } .md td.n { text-align: right; font-family: var(--mono); font-size: 12.5px; }
+  .md tr:last-child td { border-bottom: 0; }
+  .md sup { color: var(--primary); font-weight: 700; font-size: 10px; }
+
+  @media (max-width: 760px) {
+    #app { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+    aside { max-height: 42vh; border-right: 0; border-bottom: 1px solid var(--line); }
+    .msg.user .bubble { max-width: 90%; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ============================================================ sign in -->
+<section id="login" class="hidden">
+  <form class="card" id="loginForm" autocomplete="on">
+    <div class="brand"><div class="logo">P</div><div><b id="loginTitle">Preconic Assistant</b><small>Sign in with your PreconicAI account</small></div></div>
+    <label for="email">Email</label>
+    <input class="inp" id="email" type="email" autocomplete="username" required>
+    <label for="password">Password</label>
+    <input class="inp" id="password" type="password" autocomplete="current-password" required>
+    <div class="err" id="loginErr"></div>
+    <button class="btn p" style="width:100%;margin-top:6px" id="loginBtn">Sign in</button>
+    <div class="note">You'll only see projects your user can open in PreconicAI, and the AI must be turned on for your company (Administration).</div>
+  </form>
+</section>
+
+<!-- ============================================================ app -->
+<section id="app" class="hidden">
+  <aside>
+    <div class="side-top">
+      <div class="brand"><div class="logo">P</div><div><b id="appTitle">Preconic Assistant</b><small id="who"></small></div></div>
+      <span class="badge" id="modelBadge">Checking model…</span>
+    </div>
+    <div class="side-sec">
+      <label for="project">Ask about</label>
+      <select class="inp" id="project"><option value="">All my projects (no project open)</option></select>
+      <div id="projectExtras" class="hidden">
+        <label for="version">Version</label>
+        <select class="inp" id="version"></select>
+        <label for="page">Screen</label>
+        <select class="inp" id="page">
+          <option value="">Whole project</option>
+          <option value="bid-board">Bid board</option>
+          <option value="scope-match">Scope match</option>
+          <option value="price-roll-up">Price roll-up</option>
+          <option value="crew-plan">Crew plan</option>
+          <option value="precon-services">Precon services</option>
+          <option value="overheads">Project overheads</option>
+          <option value="alternates">Alternates &amp; VE</option>
+          <option value="allowances">Allowances</option>
+          <option value="unit-prices">Unit prices</option>
+        </select>
+      </div>
+      <button class="btn p" style="width:100%;margin-top:12px" id="newChat">+ New chat</button>
+    </div>
+    <div class="hist-head"><span>History</span>
+      <span class="seg"><button id="histProject" aria-pressed="true">This project</button><button id="histAll" aria-pressed="false">All</button></span>
+    </div>
+    <div class="hist" id="history"></div>
+    <div class="side-foot"><span id="apiState"></span><button class="btn" id="signOut">Sign out</button></div>
+  </aside>
+
+  <main>
+    <div class="top"><h1 id="convTitle">New conversation</h1><span class="ctx hidden" id="ctxChip"></span></div>
+    <div id="messages"></div>
+    <form class="bar" id="askForm">
+      <textarea class="inp" id="q" rows="1" placeholder="Ask a question…"></textarea>
+      <button class="btn p" id="send">Send</button>
+    </form>
+  </main>
+</section>
+
+<script>
+const DEMO = /*__DEMO_CONFIG__*/{};
+const DEV = DEMO.mode !== 'exec';
+const APP_URL = DEMO.appUrl || '';
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+document.title = DEMO.title || 'Preconic Assistant';
+$('loginTitle').textContent = $('appTitle').textContent = DEMO.title || 'Preconic Assistant';
+
+// ---------------------------------------------------------------- state
+const store = {
+  get token() { try { return sessionStorage.getItem('pc.demo.token') } catch { return null } },
+  set token(v) { try { v ? sessionStorage.setItem('pc.demo.token', v) : sessionStorage.removeItem('pc.demo.token') } catch {} },
+};
+let me = null, projects = [], versions = [], sessionId = crypto.randomUUID(), streaming = false, histScope = 'project';
+
+// ---------------------------------------------------------------- api (through this demo server → PreconicAI API)
+async function api(method, path, body) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (store.token) headers.Authorization = 'Bearer ' + store.token;
+  const res = await fetch('/api' + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  if (res.status === 401) { signOut(); throw new Error('Signed out'); }
+  const text = await res.text();
+  let data = null; try { data = text ? JSON.parse(text) : null } catch { data = text }
+  if (!res.ok) throw new Error((data && (data.detail || data.title)) || ('Request failed (' + res.status + ')'));
+  return data;
+}
+
+// ---------------------------------------------------------------- sign in / out
+$('loginForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  $('loginErr').textContent = ''; $('loginBtn').disabled = true;
+  try {
+    const r = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: $('email').value.trim(), password: $('password').value }) });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok || !data.accessToken) throw new Error(data.detail || data.title || 'Sign-in failed');
+    store.token = data.accessToken; $('password').value = '';
+    await start();
+  } catch (err) { $('loginErr').textContent = err.message; }
+  finally { $('loginBtn').disabled = false; }
+});
+function signOut() { store.token = null; me = null; $('app').classList.add('hidden'); $('login').classList.remove('hidden'); $('email').focus(); }
+$('signOut').onclick = () => { api('POST', '/auth/logout').catch(() => {}); signOut(); };
+
+async function start() {
+  me = await api('GET', '/me');
+  if (!me.company || !me.company.aiEnabled) {
+    $('login').classList.remove('hidden'); $('app').classList.add('hidden');
+    $('loginErr').textContent = 'The AI assistant is turned off for ' + ((me.company && me.company.name) || 'your company') + '. An admin can turn it on in Administration → Company.';
+    store.token = null; return;
+  }
+  $('login').classList.add('hidden'); $('app').classList.remove('hidden');
+  $('who').textContent = (me.name || me.email || '') + (me.company ? ' · ' + me.company.name : '');
+  checkHealth();
+  projects = await api('GET', '/projects');
+  const sel = $('project');
+  sel.length = 1;
+  for (const p of projects) { const o = el('option', null, p.projectName + ' (' + p.projectNo + ')'); o.value = p.projectNo; sel.appendChild(o); }
+  const remembered = sessionStorage.getItem('pc.demo.project');
+  if (remembered && projects.some(p => p.projectNo === remembered)) sel.value = remembered;
+  await onProjectChange(false);
+  const keep = sessionStorage.getItem('pc.demo.session');
+  if (keep) await openConversation(keep); else renderWelcome();
+}
+
+async function checkHealth() {
+  try {
+    const h = await (await fetch('/demo/health')).json();
+    const b = $('modelBadge');
+    if (h.ai && h.ai.llm_configured) { b.textContent = 'Model: ' + (h.ai.llm_model || h.ai.llm_provider); b.classList.remove('off'); }
+    else if (h.ai) { b.textContent = 'Model not configured'; b.title = h.ai.llm_error || ''; b.classList.add('off'); }
+    else { b.textContent = 'AI service not running'; b.classList.add('off'); }
+    if (h.ai && !h.ai.embedding_model_loaded) b.title = 'Embedding model not loaded — document search is off';
+    $('apiState').textContent = h.api ? 'API connected' : 'API not reachable';
+  } catch { $('modelBadge').textContent = 'Status unknown'; }
+}
+
+// ---------------------------------------------------------------- project context
+const currentProject = () => projects.find(p => p.projectNo === $('project').value) || null;
+async function onProjectChange(resetChat = true) {
+  const p = currentProject();
+  sessionStorage.setItem('pc.demo.project', p ? p.projectNo : '');
+  $('projectExtras').classList.toggle('hidden', !p);
+  versions = [];
+  if (p) {
+    try {
+      const d = await api('GET', '/projects/' + encodeURIComponent(p.projectNo));
+      versions = d.versions || [];
+    } catch { versions = []; }
+    const vs = $('version'); vs.length = 0;
+    for (const v of versions) {
+      const o = el('option', null, 'v' + v.versionNo + (v.versionLabel ? ' · ' + v.versionLabel : '') + (v.isPrimary ? ' (primary)' : ''));
+      o.value = v.versionId; vs.appendChild(o);
+      if (v.isPrimary) vs.value = v.versionId;
+    }
+  }
+  updateChip();
+  setHistScope(p ? 'project' : 'all');
+  if (resetChat) newConversation();
+}
+$('project').onchange = () => onProjectChange(true);
+$('version').onchange = updateChip;
+$('page').onchange = () => { updateChip(); if (!$('messages').querySelector('.msg')) renderWelcome(); };
+
+function context() {
+  const p = currentProject(); if (!p) return {};
+  const v = versions.find(x => String(x.versionId) === $('version').value);
+  return { projectId: p.projectId, versionId: v ? v.versionId : undefined, versionNo: v ? v.versionNo : p.primaryVersionNo, page: $('page').value || undefined };
+}
+function updateChip() {
+  const p = currentProject(), chip = $('ctxChip');
+  if (!p) { chip.classList.add('hidden'); $('q').placeholder = 'Ask about any of your projects, or how PreconicAI works…'; return; }
+  const c = context(); const page = $('page').selectedOptions[0];
+  chip.textContent = p.projectName + ' · v' + c.versionNo + (c.page ? ' · ' + page.textContent : '');
+  chip.classList.remove('hidden');
+  $('q').placeholder = 'Ask about ' + p.projectName + '…';
+}
+
+// ---------------------------------------------------------------- history
+function setHistScope(s) {
+  histScope = currentProject() ? s : 'all';
+  $('histProject').setAttribute('aria-pressed', histScope === 'project');
+  $('histAll').setAttribute('aria-pressed', histScope === 'all');
+  $('histProject').disabled = !currentProject();
+  loadHistory();
+}
+$('histProject').onclick = () => setHistScope('project');
+$('histAll').onclick = () => setHistScope('all');
+
+async function loadHistory() {
+  const box = $('history');
+  const p = currentProject();
+  let list = [];
+  try { list = (await api('GET', '/ai/sessions' + (histScope === 'project' && p ? '?projectId=' + p.projectId : ''))).sessions || []; }
+  catch (e) { box.replaceChildren(el('div', 'note', 'Couldn’t load history: ' + e.message)); return; }
+  box.replaceChildren();
+  if (!list.length) { box.appendChild(el('div', 'note', 'No conversations yet' + (histScope === 'project' ? ' on this project.' : '.'))); return; }
+  for (const s of list) {
+    const row = el('div', 'hrow' + (s.sessionId === sessionId ? ' on' : ''));
+    const t = el('button', 't'); t.type = 'button';
+    t.appendChild(el('b', null, (s.pinned ? '📌 ' : '') + s.title));
+    t.appendChild(el('span', null, ago(s.updatedAt) + ' · ' + Math.ceil(s.messageCount / 2) + ' question' + (s.messageCount > 2 ? 's' : '')));
+    t.onclick = () => openConversation(s.sessionId);
+    const a = el('div', 'a');
+    const pin = el('button', 'ib' + (s.pinned ? ' on' : ''), '📌'); pin.title = s.pinned ? 'Unpin' : 'Pin';
+    pin.onclick = async () => { await api('PATCH', '/ai/sessions/' + s.sessionId, { pinned: !s.pinned }); loadHistory(); };
+    const ren = el('button', 'ib', '✎'); ren.title = 'Rename';
+    ren.onclick = async () => { const n = prompt('Rename conversation', s.title); if (n && n.trim()) { await api('PATCH', '/ai/sessions/' + s.sessionId, { title: n.trim() }); loadHistory(); if (s.sessionId === sessionId) $('convTitle').textContent = n.trim(); } };
+    const del = el('button', 'ib', '🗑'); del.title = 'Delete';
+    del.onclick = async () => { await api('DELETE', '/ai/sessions/' + s.sessionId); if (s.sessionId === sessionId) newConversation(); loadHistory(); };
+    a.append(pin, ren, del);
+    row.append(t, a); box.appendChild(row);
+  }
+}
+function ago(iso) {
+  const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
+  if (m < 1) return 'just now'; if (m < 60) return m + ' min ago'; const h = Math.round(m / 60); if (h < 24) return h + ' h ago';
+  const d = Math.round(h / 24); return d < 7 ? d + ' d ago' : new Date(iso).toLocaleDateString();
+}
+
+async function openConversation(id) {
+  if (streaming) return;
+  try {
+    const s = await api('GET', '/ai/sessions/' + id);
+    sessionId = s.sessionId; sessionStorage.setItem('pc.demo.session', sessionId);
+    $('convTitle').textContent = s.title;
+    const box = $('messages'); box.replaceChildren();
+    for (const m of s.messages) {
+      if (m.role === 'user') addUser(m.content, m.context && [m.context.projectName, m.context.tradeName].filter(Boolean).join(' · '));
+      else { const v = addAssistant(); v.setText(m.content); v.setCitations(m.citations || []); v.finish(m.messageId, m.rating); }
+    }
+    box.scrollTop = box.scrollHeight;
+    loadHistory();
+  } catch { sessionStorage.removeItem('pc.demo.session'); newConversation(); }
+}
+function newConversation() {
+  if (streaming) return;
+  sessionId = crypto.randomUUID(); sessionStorage.removeItem('pc.demo.session');
+  $('convTitle').textContent = 'New conversation';
+  renderWelcome(); loadHistory();
+}
+$('newChat').onclick = newConversation;
+
+// ---------------------------------------------------------------- messages
+function suggestions() {
+  const p = currentProject(), page = $('page').value;
+  if (!p) return ['Which projects are bidding right now?', 'Which project has the biggest roll-up total?', 'What does Scope match do?', 'How is the carried value of a trade decided?'];
+  const by = {
+    'price-roll-up': ['What is the total for this version?', 'What drives the fee?', 'Which trades are over budget?'],
+    'bid-board': ['Which trades are over budget?', 'Which trades have no carried bid yet?', 'Who is the low bidder on the biggest trade?'],
+    'scope-match': ['Which trades have the most bidders?', 'Compare the bidders on the drywall trade', 'Why is a trade carried at a bidder that isn’t the lowest?'],
+    'crew-plan': ['Who is on the crew plan and what does it cost?', 'Is any crew member over the quoted amount?'],
+  };
+  return by[page] || ['How is this project doing?', 'What is the total for this version?', 'Which trades are over budget?', 'Who changed things on this project recently?'];
+}
+function renderWelcome() {
+  const p = currentProject();
+  const w = el('div', 'welcome');
+  w.appendChild(el('h2', null, p ? 'Ask about ' + p.projectName : 'Ask Preconic'));
+  w.appendChild(el('div', null, p ? 'Bids, scope, pricing, crew — answers come from the live project and link back to the screens.'
+                                  : 'Pick a project on the left to ask about it, or ask about your projects in general.'));
+  const chips = el('div', 'chips');
+  for (const s of suggestions()) { const c = el('button', 'chip', s); c.type = 'button'; c.onclick = () => ask(s); chips.appendChild(c); }
+  w.appendChild(chips);
+  $('messages').replaceChildren(w);
+}
+function addUser(text, where) {
+  const box = $('messages'); box.querySelector('.welcome')?.remove();
+  const m = el('div', 'msg user');
+  if (where) m.appendChild(el('div', 'where', '◎ ' + where));
+  m.appendChild(el('div', 'bubble', text));
+  box.appendChild(m); box.scrollTop = box.scrollHeight;
+}
+function addAssistant() {
+  const box = $('messages');
+  const m = el('div', 'msg assistant'); const bubble = el('div', 'bubble');
+  const status = el('div', 'status'); status.append(el('span', 'dot'), el('span', null, 'Thinking…'));
+  const body = el('div', 'md'); const cites = el('div', 'cites'); const tools = el('div', 'tools');
+  bubble.append(status, body); m.append(bubble, cites);
+  let details = null, log = null, t0 = performance.now();
+  if (DEV) {
+    details = el('details', 'details'); details.appendChild(el('summary', null, 'Pipeline'));
+    log = el('div'); details.appendChild(log); m.appendChild(details);
+  }
+  m.appendChild(tools);
+  box.appendChild(m); box.scrollTop = box.scrollHeight;
+  let text = '', cited = new Set();
+  return {
+    status(s) { status.lastChild.textContent = s; status.classList.remove('hidden'); this.log('status', s); },
+    token(t) { text += t; status.classList.add('hidden'); renderMarkdown(body, text); box.scrollTop = box.scrollHeight; },
+    setText(t) { text = t; status.classList.add('hidden'); renderMarkdown(body, text); },
+    citation(c) { if (cited.has(c.url)) return; cited.add(c.url); cites.appendChild(citeEl(c)); this.log('citation', c.label + '  ' + c.url); },
+    setCitations(list) { list.forEach(c => this.citation(c)); },
+    error(msg) { status.classList.add('hidden'); bubble.appendChild(el('div', 'error', msg)); this.log('error', msg); },
+    log(kind, msg) { if (!log) return; const row = el('div', 'ev'); row.append(el('span', 'ms', '+' + Math.round(performance.now() - t0) + 'ms'), document.createTextNode(kind + ': ' + msg)); log.appendChild(row); },
+    finish(messageId, rating) {
+      status.classList.add('hidden');
+      if (!messageId) return;
+      const up = el('button', 'ib', '👍'), down = el('button', 'ib', '👎');
+      up.title = 'Good answer'; down.title = 'Not helpful';
+      const mark = r => { up.classList.toggle('on', r === 1); down.classList.toggle('on', r === -1); };
+      mark(rating);
+      up.onclick = () => api('POST', '/ai/feedback', { messageId, rating: 1 }).then(() => mark(1));
+      down.onclick = () => api('POST', '/ai/feedback', { messageId, rating: -1 }).then(() => mark(-1));
+      const copy = el('button', 'ib', '⧉'); copy.title = 'Copy answer';
+      copy.onclick = () => navigator.clipboard?.writeText(text).catch(() => {});
+      tools.append(up, down, copy);
+    },
+  };
+}
+function citeEl(c) {
+  if (c.url && c.url.startsWith('/')) { const a = el('a', 'cite', '↗ ' + c.label); a.href = APP_URL + c.url; a.target = '_blank'; a.rel = 'noopener'; return a; }
+  return el('span', 'cite doc', '📘 ' + c.label);
+}
+
+// ---------------------------------------------------------------- ask (SSE over fetch)
+$('askForm').addEventListener('submit', e => { e.preventDefault(); ask($('q').value); });
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask($('q').value); } });
+$('q').addEventListener('input', () => { const q = $('q'); q.style.height = 'auto'; q.style.height = Math.min(q.scrollHeight, 160) + 'px'; });
+
+async function ask(text) {
+  text = (text || '').trim(); if (!text || streaming) return;
+  streaming = true; $('send').disabled = true; $('q').value = ''; $('q').style.height = '';
+  const ctx = context(); const p = currentProject();
+  addUser(text, p ? p.projectName : null);
+  if ($('convTitle').textContent === 'New conversation') $('convTitle').textContent = text.length > 80 ? text.slice(0, 79) + '…' : text;
+  const view = addAssistant();
+  if (DEV) view.log('request', JSON.stringify({ sessionId, context: ctx }));
+  try {
+    const res = await fetch('/api/ai/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + store.token },
+      body: JSON.stringify({ message: text, sessionId, context: ctx }) });
+    if (res.status === 401) { signOut(); return; }
+    if (!res.ok || !res.body) { const d = await res.json().catch(() => ({})); view.error(d.detail || d.title || ('Request failed (' + res.status + ')')); view.finish(); return; }
+    const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = '';
+    for (;;) {
+      const { done, value } = await reader.read(); if (done) break;
+      buf += dec.decode(value, { stream: true }).replace(/\r/g, '');
+      let i;
+      while ((i = buf.indexOf('\n\n')) !== -1) { handle(buf.slice(0, i), view); buf = buf.slice(i + 2); }
+    }
+    if (buf.trim()) handle(buf, view);
+  } catch (err) { view.error('Can’t reach the assistant: ' + err.message); view.finish(); }
+  finally { streaming = false; $('send').disabled = false; $('q').focus(); loadHistory(); }
+}
+function handle(block, view) {
+  let ev = null; const data = [];
+  for (const line of block.split('\n')) { if (line.startsWith('event:')) ev = line.slice(6).trim(); else if (line.startsWith('data:')) data.push(line.slice(5).trim()); }
+  if (!ev || !data.length) return;
+  let d; try { d = JSON.parse(data.join('\n')) } catch { return; }
+  if (ev === 'status') view.status(d.text || '');
+  else if (ev === 'token') view.token(d.t || '');
+  else if (ev === 'citation') view.citation(d);
+  else if (ev === 'error') view.error(d.message || 'Something went wrong');
+  else if (ev === 'done') {
+    if (d.sessionId) { sessionId = d.sessionId; sessionStorage.setItem('pc.demo.session', sessionId); }
+    view.log('done', (d.total_ms != null ? d.total_ms + ' ms' : '') + (d.usage ? ' · ~' + d.usage.in + ' in / ~' + d.usage.out + ' out tokens' : '') + ' · message ' + (d.messageId || '–'));
+    view.finish(d.messageId, null);
+  }
+}
+
+// ---------------------------------------------------------------- markdown (DOM only — no innerHTML from the model)
+function renderMarkdown(target, src) {
+  const lines = src.replace(/\r/g, '').split('\n'); const out = [];
+  const isRow = l => /^\s*\|.*\|\s*$/.test(l), isDiv = l => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(l);
+  const cells = l => l.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());
+  const listRe = /^\s*([-*•]|\d+[.)])\s+/;
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    if (!line.trim()) { i++; continue; }
+    if (line.trim().startsWith('```')) { const b = []; i++; while (i < lines.length && !lines[i].trim().startsWith('```')) b.push(lines[i++]); i++; const pre = el('pre'); pre.appendChild(el('code', null, b.join('\n'))); out.push(pre); continue; }
+    const h = /^(#{1,4})\s+(.*)$/.exec(line);
+    if (h) { const e = el('h' + Math.min(h[1].length + 2, 5)); inline(e, h[2]); out.push(e); i++; continue; }
+    if (isRow(line) && i + 1 < lines.length && isDiv(lines[i + 1])) {
+      const head = cells(line); i += 2; const wrap = el('div', 'tbl'); const t = el('table'); const tr = el('tr');
+      head.forEach(c => { const th = el('th'); inline(th, c); tr.appendChild(th); }); const th = el('thead'); th.appendChild(tr); t.appendChild(th);
+      const tb = el('tbody');
+      while (i < lines.length && isRow(lines[i])) { const r = cells(lines[i++]); const row = el('tr'); head.forEach((_, j) => { const td = el('td'); const v = r[j] || ''; if (/^[-+(]?\$?[\d,]+(\.\d+)?%?\)?$/.test(v.replace(/\*\*/g, ''))) td.className = 'n'; inline(td, v); row.appendChild(td); }); tb.appendChild(row); }
+      t.appendChild(tb); wrap.appendChild(t); out.push(wrap); continue;
+    }
+    if (listRe.test(line)) {
+      const ol = /^\s*\d+[.)]\s+/.test(line); const list = el(ol ? 'ol' : 'ul');
+      while (i < lines.length && listRe.test(lines[i])) { const li = el('li'); inline(li, lines[i++].replace(listRe, '')); list.appendChild(li); }
+      out.push(list); continue;
+    }
+    const p = el('p'); let first = true;
+    while (i < lines.length && lines[i].trim() && !isRow(lines[i]) && !/^#{1,4}\s/.test(lines[i]) && !lines[i].trim().startsWith('```') && !listRe.test(lines[i])) {
+      if (!first) p.appendChild(el('br')); inline(p, lines[i++]); first = false;
+    }
+    out.push(p);
+  }
+  target.replaceChildren(...out);
+}
+function inline(target, text) {
+  const re = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*\s][^*]*\*|\[\d{1,2}\])/g; let last = 0, m;
+  while ((m = re.exec(text))) {
+    if (m.index > last) target.appendChild(document.createTextNode(text.slice(last, m.index)));
+    const t = m[0];
+    if (t.startsWith('**')) target.appendChild(el('strong', null, t.slice(2, -2)));
+    else if (t.startsWith('`')) target.appendChild(el('code', null, t.slice(1, -1)));
+    else if (t.startsWith('[')) target.appendChild(el('sup', null, t.slice(1, -1)));
+    else target.appendChild(el('em', null, t.slice(1, -1)));
+    last = m.index + t.length;
+  }
+  if (last < text.length) target.appendChild(document.createTextNode(text.slice(last)));
+}
+
+// ---------------------------------------------------------------- boot
+(async () => {
+  if (store.token) { try { await start(); return; } catch { store.token = null; } }
+  $('login').classList.remove('hidden'); $('email').focus();
+})();
+</script>
+</body>
+</html>

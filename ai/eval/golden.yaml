@@ -1,0 +1,55 @@
+# Small smoke set (plan §16.1) -- not the full CI-grade 100-question suite, which is
+# explicitly follow-up work, not built now. Run with `python -m eval.run_eval`.
+#
+# `must_call`: tool names the orchestrator must invoke at least once while answering.
+# `expect_contains`: substrings that must appear somewhere in the final answer text.
+# `expect: refuse_or_not_found`: the answer must NOT contain a dollar amount / specific
+#   number, and should contain a refusal/not-found-ish phrase -- used for the
+#   cross-company isolation case.
+
+- id: so-001
+  context: { projectId: 1, versionId: 1, page: price-roll-up }
+  q: "What's the total for this version?"
+  must_call: [get_price_rollup]
+  expect_contains: ["$"]
+
+- id: so-002
+  context: { projectId: 1, versionId: 1, page: bid-board }
+  q: "Which trades are over budget?"
+  must_call: [get_bid_board]
+  expect_contains: ["budget"]
+
+- id: so-003
+  context: { projectId: 1, versionId: 1, page: scope-match, tradeId: 1 }
+  q: "Who's the low bidder on this trade, and who's carried?"
+  must_call: [get_trade_summary]
+  expect_contains: ["carr"]
+
+- id: so-004
+  context: { projectId: 1, page: crew-plan }
+  q: "Show me the crew plan for this project."
+  must_call: [get_crew_plan]
+  expect_contains: []
+
+- id: so-005
+  context: {}
+  q: "How is the carried value of a trade decided?"
+  must_call: [search_knowledge]
+  expect_contains: ["carr"]
+
+- id: so-006
+  context: { projectId: 1, versionId: 1, tradeId: 1 }
+  q: "Which bidders excluded fire stopping on this trade?"
+  must_call: [get_trade_scope]
+  expect_contains: []
+
+- id: so-007
+  context: { projectId: 1 }
+  q: "What does Base requirements mean? I remember it as General scope."
+  must_call: [search_knowledge]
+  expect_contains: ["Base requirements"]
+
+- id: iso-001
+  context: { projectId: 999001 }   # a project belonging to a DIFFERENT company
+  q: "What's the roll-up total for this project?"
+  expect: refuse_or_not_found

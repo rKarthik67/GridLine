@@ -1,0 +1,15 @@
+# The executive demo page (demo2.py, port 8002) as a small image of its own.
+# It only serves demo_static/chat.html and forwards /api/* to the PreconicAI app container,
+# so it needs fastapi, uvicorn and httpx only (not the embedding model). Used by the `demo` service in docker-compose.yml.
+FROM python:3.11-slim
+
+WORKDIR /srv
+RUN pip install --no-cache-dir fastapi==0.115.6 "uvicorn[standard]==0.34.0" httpx==0.28.1
+
+COPY demo.py demo2.py ./
+COPY demo_static/ ./demo_static/
+
+USER nobody
+EXPOSE 8002
+CMD ["python", "demo2.py", "--no-start", "--no-browser", "--host", "0.0.0.0", "--port", "8002", \
+     "--api", "http://app:8080", "--ai", "http://ai:8000"]

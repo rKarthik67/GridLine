@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Preconic.Api2/Preconic.Api2.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Preconic.Api2.Tests/Preconic.Api2.Tests.csproj" />
+  </Folder>
+</Solution>
