@@ -10,8 +10,8 @@ As a user who clicks sign out, I want my session ended everywhere in my browser 
 ### Acceptance criteria
 - [ ] Calling `signOut()` sends `POST /auth/logout` with no body; regardless of whether that call succeeds or fails (it is wrapped in `.catch(() => {})`), the local token is cleared and local `me` state is set to `null`.
 - [ ] `POST /auth/logout` revokes the `LoginToken` row matching the bearer token sent in the `Authorization` header of that request by setting `RevokedAt = now()`; if no `Authorization: Bearer ...` header is present, the endpoint still responds `204 No Content` and does nothing.
-- [ ] After sign-out, the cleared token (`localStorage.removeItem('gridline.token')`) means every subsequent API call from that tab omits the `Authorization` header, so any private route's next render (or next `Private` mount-time check) redirects to `/signin`.
-- [ ] Clearing the token in one tab fires a browser `storage` event in every *other* open tab on the same origin; `AuthProvider` listens for `storage` events where `key === 'gridline.token'` and `newValue` is falsy, and in that case sets that other tab's in-memory `me` to `null` immediately (without waiting for that tab to make its own failing request).
+- [ ] After sign-out, the cleared token (`localStorage.removeItem('preconicai.token')`) means every subsequent API call from that tab omits the `Authorization` header, so any private route's next render (or next `Private` mount-time check) redirects to `/signin`.
+- [ ] Clearing the token in one tab fires a browser `storage` event in every *other* open tab on the same origin; `AuthProvider` listens for `storage` events where `key === 'preconicai.token'` and `newValue` is falsy, and in that case sets that other tab's in-memory `me` to `null` immediately (without waiting for that tab to make its own failing request).
 - [ ] A revoked `LoginToken` can no longer authenticate: once `RevokedAt` is set, the `WHERE ... t.RevokedAt IS NULL` condition in the token-lookup query (used by both `TokenAuthHandler` and `/me`) excludes it, so any request still carrying that token gets treated as unauthenticated.
 
 ### Technical spec
@@ -19,7 +19,7 @@ As a user who clicks sign out, I want my session ended everywhere in my browser 
 
 **Backend:** `POST /auth/logout` in `Endpoints/AuthEndpoints.cs`, mapped with `.AllowAnonymous()`. Handler reads the raw `Authorization` header off `HttpContext.Request.Headers`; if it starts with `"Bearer "`, it hashes the token (`Tokens.Hash`) and runs `UPDATE LoginToken SET RevokedAt = now() WHERE TokenHash = @h`. Always returns `204 No Content` (`Results.NoContent()`) — there is no error response even if the token doesn't match any row. This endpoint, like login, bypasses the `Work` unit-of-work: no transaction object, no `ActivityEvent` log entry, no SignalR broadcast.
 
-**Database:** Writes `gridline.LoginToken.RevokedAt` (`timestamptz`, nullable) on the row whose `TokenHash` (`bytea`, `UNIQUE`) matches the hash of the presented token. No other table is touched. There is no DB trigger on `LoginToken` (it is not in the `TrgTouch` table list and has no `ChangedAt`/`RowRev` columns), so revocation is a plain, untracked `UPDATE`.
+**Database:** Writes `preconicai.LoginToken.RevokedAt` (`timestamptz`, nullable) on the row whose `TokenHash` (`bytea`, `UNIQUE`) matches the hash of the presented token. No other table is touched. There is no DB trigger on `LoginToken` (it is not in the `TrgTouch` table list and has no `ChangedAt`/`RowRev` columns), so revocation is a plain, untracked `UPDATE`.
 
 ### Dependencies
 - Depends on ticket 01 (Email/password sign-in) for the token being revoked and ticket 02 (Session restore) for how `me` state is populated/cleared and how routes react once it's `null`.

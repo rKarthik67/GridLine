@@ -52,13 +52,13 @@ export default function CrewPlan({ project, version }: { project: ProjectDetail;
   const key = vkey('crew', vid, `p${pid}`)
   const { data, error, isLoading } = useQuery({ queryKey: key, queryFn: () => api.get<CrewData>(`/projects/${pid}/crew`) })
   const [tab, setTab] = useState<Tab>('members'); const [q, setQ] = useState(''); const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
-  const [period, setPeriod] = useState<'week' | 'month'>(() => store.get('gridline.crew.period') === 'week' ? 'week' : 'month')
+  const [period, setPeriod] = useState<'week' | 'month'>(() => store.get('preconicai.crew.period') === 'week' ? 'week' : 'month')
   const [ctx, setCtx] = useState<{ x: number; y: number; items: CtxItem[] } | null>(null)
   const [modal, setModal] = useState<ModalState>(null)
   const [drag, setDrag] = useState<number | null>(null)
   const others = useOthersFocus('crew')
   const canEdit = project.access !== 'viewer'
-  useEffect(() => store.set('gridline.crew.period', period), [period])
+  useEffect(() => store.set('preconicai.crew.period', period), [period])
   const put = (d: CrewData | undefined) => { if (d) { qc.setQueryData(key, d); qc.invalidateQueries({ queryKey: vkey('price-roll-up', vid) }) } return d }
   const months = useMemo(() => { const m = new Map<number, CrewWeek[]>(); for (const w of data?.weeks ?? []) m.set(w.monthNo, [...(m.get(w.monthNo) ?? []), w]); return [...m.entries()] }, [data?.weeks])
   if (isLoading) return <Loading what="the crew plan" />

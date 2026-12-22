@@ -9,9 +9,9 @@
 SET client_min_messages = warning;
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 CREATE EXTENSION IF NOT EXISTS citext;
-DROP SCHEMA IF EXISTS gridline CASCADE;
-CREATE SCHEMA gridline;
-SET search_path = gridline, public;
+DROP SCHEMA IF EXISTS preconicai CASCADE;
+CREATE SCHEMA IF NOT EXISTS preconicai;
+SET search_path = preconicai, public;
 
 -- ---------------------------------------------------------------- types
 CREATE TYPE ProjectStage   AS ENUM ('lead','pursuit','bidding','submitted','awarded','lost','archived');
@@ -781,9 +781,9 @@ CREATE TABLE SchemaChange (
 CREATE OR REPLACE FUNCTION SetProjectId() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF TG_TABLE_NAME = 'trade' THEN
-    SELECT v.ProjectId INTO NEW.ProjectId FROM gridline.ProjectVersion v WHERE v.VersionId = NEW.VersionId;
+    SELECT v.ProjectId INTO NEW.ProjectId FROM preconicai.ProjectVersion v WHERE v.VersionId = NEW.VersionId;
   ELSE
-    SELECT t.ProjectId INTO NEW.ProjectId FROM gridline.Trade t WHERE t.TradeId = NEW.TradeId;
+    SELECT t.ProjectId INTO NEW.ProjectId FROM preconicai.Trade t WHERE t.TradeId = NEW.TradeId;
   END IF;
   RETURN NEW;
 END $$;
@@ -791,7 +791,7 @@ CREATE TRIGGER TrgTradeProject BEFORE INSERT OR UPDATE OF VersionId ON Trade FOR
 CREATE TRIGGER TrgBidProject   BEFORE INSERT OR UPDATE OF TradeId ON Bid FOR EACH ROW EXECUTE FUNCTION SetProjectId();
 DO $$ DECLARE t text; BEGIN
   FOREACH t IN ARRAY ARRAY['AppUser','Project','ProjectVersion','TradePartner','Trade','Bid','ScopeLine','ScopeAnswer','TeamMember','CostLine'] LOOP
-    EXECUTE format('CREATE TRIGGER TrgTouch BEFORE UPDATE ON gridline.%s FOR EACH ROW EXECUTE FUNCTION gridline.TouchRow()', t);
+    EXECUTE format('CREATE TRIGGER TrgTouch BEFORE UPDATE ON preconicai.%s FOR EACH ROW EXECUTE FUNCTION preconicai.TouchRow()', t);
   END LOOP; END $$;
 
 -- ---------------------------------------------------------------- views

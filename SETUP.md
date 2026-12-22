@@ -1,6 +1,6 @@
-# Setting up Gridline on a new laptop (Windows)
+# Setting up PreconicAI on a new laptop (Windows)
 
-This guide takes a fresh Windows laptop to a running Gridline: the PostgreSQL database, the .NET API on **http://localhost:5080** and the React web app on **http://localhost:5173**. Allow about 30–45 minutes, mostly for installs.
+This guide takes a fresh Windows laptop to a running PreconicAI: the PostgreSQL database, the .NET API on **http://localhost:5080** and the React web app on **http://localhost:5173**. Allow about 30–45 minutes, mostly for installs.
 
 ---
 
@@ -32,11 +32,11 @@ Close and reopen PowerShell, then check: `psql --version`.
 ```powershell
 cd D:\                       # or wherever you keep projects
 git clone https://github.com/rKarthik67/GridLine.git
-cd GridLine
+cd PreconicAI
 ```
 The repository is private, so Git asks you to sign in to GitHub the first time (a browser window opens).
 
-All commands below are run from this `GridLine` folder unless a step says otherwise.
+All commands below are run from this `PreconicAI` folder unless a step says otherwise.
 
 ---
 
@@ -49,25 +49,25 @@ Pick **one** of the two options.
 `db backup\` has the latest backup (`gridline2-<date-time>.dump`). Restore it with the included script; it asks for the postgres password once:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File ".\db backup\Restore-Gridline.ps1" -DumpFile ".\db backup\gridline2-20261104-2006.dump"
+powershell -ExecutionPolicy Bypass -File ".\db backup\Restore-PreconicAI.ps1" -DumpFile ".\db backup\gridline2-20261104-2006.dump"
 ```
-Use the newest `.dump` in the folder if there is a later one. The script creates the `gridline2` database, restores everything, and prints the schema version (**10**) and the number of projects.
+Use the newest `.dump` in the folder if there is a later one. The script creates the `preconicai` database, restores everything (the dump's own schema is still named `gridline` at that point — it was taken before the rename), and prints the schema version and the number of projects. Starting the API in the next step applies the pending migrations, including `016_rename_to_preconicai.sql`, which brings the schema name up to date automatically.
 
 Then put back the uploaded files (documents and proposals) that go with the backup:
 ```powershell
-New-Item -ItemType Directory -Force api\src\Gridline.Api\data | Out-Null
-Expand-Archive ".\db backup\gridline-files-20261104-2006.zip" -DestinationPath api\src\Gridline.Api\data -Force
+New-Item -ItemType Directory -Force api\src\Preconic.Api\data | Out-Null
+Expand-Archive ".\db backup\gridline-files-20261104-2006.zip" -DestinationPath api\src\Preconic.Api\data -Force
 ```
 
 ### Option B: start empty with demo data
 
 ```powershell
-psql -h localhost -U postgres -c "CREATE DATABASE gridline2"
+psql -h localhost -U postgres -c "CREATE DATABASE preconicai"
 Get-ChildItem db\migrations\*.sql | Sort-Object Name | ForEach-Object {
   Write-Host "Running $($_.Name)"
-  psql -h localhost -U postgres -d gridline2 -v ON_ERROR_STOP=1 -f $_.FullName
+  psql -h localhost -U postgres -d preconicai -v ON_ERROR_STOP=1 -f $_.FullName
 }
-psql -h localhost -U postgres -d gridline2 -c "select max(ChangeNo) from gridline.SchemaChange"
+psql -h localhost -U postgres -d preconicai -c "select max(ChangeNo) from preconicai.SchemaChange"
 ```
 The last command should print **14**. Migration `002_seed.sql` adds 8 demo projects and the demo users.
 
@@ -80,11 +80,11 @@ The last command should print **14**. Migration `002_seed.sql` adds 8 demo proje
 The API reads the database password from a private settings file:
 
 ```powershell
-copy api\src\Gridline.Api\appsettings.Development.private.example.json api\src\Gridline.Api\appsettings.Development.private.json
-notepad api\src\Gridline.Api\appsettings.Development.private.json
+copy api\src\Preconic.Api\appsettings.Development.private.example.json api\src\Preconic.Api\appsettings.Development.private.json
+notepad api\src\Preconic.Api\appsettings.Development.private.json
 ```
 In Notepad:
-- In `ConnectionStrings:Gridline`, replace the password with **your** postgres password from step 1. Keep everything else (`Database=gridline2`, `Search Path=gridline,public`).
+- In `ConnectionStrings:PreconicAi`, replace the password with **your** postgres password from step 1. Keep everything else (`Database=preconicai`, `Search Path=preconicai,public`).
 - `AzureOpenAI` is optional. It powers the proposal reader in Scope match → Bid inbox. Leave the placeholders if you don't have a key; everything else works without it.
 
 Save and close.
@@ -95,17 +95,17 @@ Save and close.
 
 ```powershell
 cd api
-.\Start-Gridline-API.ps1
+.\Start-PreconicAI-API.ps1
 ```
 The first run restores NuGet packages (a few minutes). When it's ready you'll see `Now listening on: http://localhost:5080`.
 
 Check it in a browser:
-- <http://localhost:5080/api/health>: should show `"ok":true,"db":"gridline2","schema":10`
+- <http://localhost:5080/api/health>: should show `"ok":true,"db":"preconicai","schema":10`
 - <http://localhost:5080/swagger>: the API documentation
 
 Leave this window open.
 
-> If PowerShell refuses to run the script ("running scripts is disabled"), run it once with: `powershell -ExecutionPolicy Bypass -File .\Start-Gridline-API.ps1`
+> If PowerShell refuses to run the script ("running scripts is disabled"), run it once with: `powershell -ExecutionPolicy Bypass -File .\Start-PreconicAI-API.ps1`
 
 ---
 
@@ -113,7 +113,7 @@ Leave this window open.
 
 Open a **second** PowerShell window:
 ```powershell
-cd D:\GridLine\web           # your clone path
+cd D:\PreconicAI\web         # your clone path
 npm install                  # first time only, a few minutes
 npm run dev
 ```
@@ -123,7 +123,7 @@ Open <http://localhost:5173>.
 
 ## 7. Sign in
 
-Use any seeded user, for example **k.raman@northshore.example**, with the local development password set in `api\src\Gridline.Api\appsettings.Development.json` (`Seed:DevPassword`). The API applies it to the seeded users when it starts in Development.
+Use any seeded user, for example **k.raman@northshore.example**, with the local development password set in `api\src\Preconic.Api\appsettings.Development.json` (`Seed:DevPassword`). The API applies it to the seeded users when it starts in Development.
 
 These are local test accounts only.
 
@@ -142,7 +142,7 @@ These are local test accounts only.
 ## Daily use
 
 1. Make sure PostgreSQL is running. It starts with Windows by default; if not: Services → `postgresql-x64-17` → Start.
-2. Window 1: `cd api` then `.\Start-Gridline-API.ps1`
+2. Window 1: `cd api` then `.\Start-PreconicAI-API.ps1`
 3. Window 2: `cd web` then `npm run dev`
 4. Open <http://localhost:5173>
 
@@ -152,8 +152,8 @@ These are local test accounts only.
 
 ## Since the hosted-product refinement (November 2026)
 
-- **Companies.** The database now has a `Company` table and every user, project, trade partner, employee and template belongs to one. The restored backup becomes company *Northshore Builders*; a second company *Gridline starter library* holds the templates new companies are cloned from.
-- **Migrations run themselves.** New files in `db\migrations` are applied when the API starts with `Db:AutoMigrate=true`, or on demand: `dotnet run --project src\Gridline.Api\Gridline.Api.csproj -- --migrate` (from `api\`). `/api/health` shows the schema number (**14** now).
+- **Companies.** The database now has a `Company` table and every user, project, trade partner, employee and template belongs to one. The restored backup becomes company *Northshore Builders*; a second company *PreconicAI starter library* holds the templates new companies are cloned from.
+- **Migrations run themselves.** New files in `db\migrations` are applied when the API starts with `Db:AutoMigrate=true`, or on demand: `dotnet run --project src\Preconic.Api\Preconic.Api.csproj -- --migrate` (from `api\`). `/api/health` shows the schema number (**14** now).
 - **Sign-up and invitations.** On the sign-in page, *Create your company* makes a new company with you as administrator. Administrators invite people under *Administration → People & access*; without an SMTP server configured the invitation link is shown on screen and written to the API log.
 - **Forgot password.** `/forgot` emails a reset link (or shows it, in Development, when no SMTP is configured).
 - **Lockout.** Eight wrong passwords lock an account for 15 minutes; sign-in routes allow 10 attempts a minute per address.
@@ -167,7 +167,7 @@ These are local test accounts only.
 ```powershell
 git pull
 # new database migrations? run only the new ones, in order, e.g.:
-psql -h localhost -U postgres -d gridline2 -v ON_ERROR_STOP=1 -f db\migrations\009_<name>.sql
+psql -h localhost -U postgres -d preconicai -v ON_ERROR_STOP=1 -f db\migrations\009_<name>.sql
 cd web; npm install          # if package.json changed
 ```
 Restart the API afterwards. `/api/health` shows the schema version the database is on. Migrations from 003 onward are safe to run twice, or just start the API with `--migrate`.
@@ -178,7 +178,7 @@ Restart the API afterwards. `/api/health` shows the schema version the database 
 
 Take a backup (asks for the postgres password; files go into `db backup\`):
 ```powershell
-powershell -ExecutionPolicy Bypass -File ".\db backup\Backup-Gridline.ps1"
+powershell -ExecutionPolicy Bypass -File ".\db backup\Backup-PreconicAI.ps1"
 ```
 See `db backup\README.md` for restoring on another machine.
 
@@ -193,7 +193,7 @@ See `db backup\README.md` for restoring on another machine.
 | API says "Create …private.json first" | Do step 4. |
 | `A compatible .NET SDK was not found` | Install the .NET **10** SDK (not only the runtime), then open a new window. |
 | `/api/health` shows a schema lower than 14 | Run the missing migrations from `db\migrations` in order (Option B loop, skipping `CREATE DATABASE`). |
-| Restore script: "Database 'gridline2' already exists" | Restore under another name (`-Database gridline2_copy`) and change `Database=` in the private settings, or drop the old database first. |
+| Restore script: "Database 'preconicai' already exists" | Restore under another name (`-Database preconicai_copy`) and change `Database=` in the private settings, or drop the old database first. |
 | Port 5080 or 5173 already in use | Close the other app, or find it with `netstat -ano | findstr :5080` and end that process in Task Manager. |
 | Web app loads but shows "Can't reach the database right now" | PostgreSQL isn't running. Start the `postgresql-x64-17` service. |
 | `npm install` fails behind a company proxy | `npm config set proxy http://<proxy>:<port>` and `npm config set https-proxy http://<proxy>:<port>`. |
@@ -205,7 +205,7 @@ See `db backup\README.md` for restoring on another machine.
 
 | Path | What it is |
 |---|---|
-| `api\` | .NET 10 API (`src\Gridline.Api`) and tests (`tests\`) |
+| `api\` | .NET 10 API (`src\Preconic.Api`) and tests (`tests\`) |
 | `web\` | React 19 web app and the shared calculation package (`packages\calc`) |
 | `db\migrations\` | Database scripts 001–014, run in order |
 | `db\seed\` | `Harborview-Tower-Import.xlsx` large test project (import from **Start a project → Import from Excel template**) |

@@ -4,7 +4,7 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { calcTrade, type BidIn } from '@gridline/calc'
+import { calcTrade, type BidIn } from '@preconicai/calc'
 import { api } from '../../api/client'
 import type { Bid, BidBoardData, ProjectDetail, RollUpData, Trade, TradeReply, Version, Zone } from '../../api/types'
 import { PageHead } from '../../components/Shell'
@@ -30,8 +30,9 @@ const STATE_LABEL: Record<string, string> = { invited: 'Invited', bidding: 'Bidd
 function recalc(t: Trade, pickBidId: number | null | undefined): Trade {
   const bids = t.bids.map(b => ({ ...b, isCarried: pickBidId === undefined ? b.isCarried : b.bidId === pickBidId }))
   const o = calcTrade({ tradeId: t.tradeId, adjustment: t.adjustment, plugAmount: t.plugAmount, budgetValue: t.budgetValue,
-    bids: bids.map<BidIn>(b => ({ bidId: b.bidId, isPosted: b.isPosted, isCarried: b.isCarried, state: b.state, baseAmount: b.totalAmount })) })
-  return { ...t, bids: bids.map(b => ({ ...b, rank: o.bids.find(x => x.bidId === b.bidId)?.rank ?? null })), carriedValue: o.carriedValue, lowestValue: o.lowestValue, budgetDelta: o.budgetDelta }
+    bids: bids.map<BidIn>(b => ({ bidId: b.bidId, isPosted: b.isPosted, isCarried: b.isCarried, state: b.state, baseAmount: b.totalAmount, buyoutSavings: b.buyoutSavings })) })
+  return { ...t, bids: bids.map(b => ({ ...b, rank: o.bids.find(x => x.bidId === b.bidId)?.rank ?? null })), carriedValue: o.carriedValue, lowestValue: o.lowestValue, budgetDelta: o.budgetDelta,
+    buyoutSavings: o.buyoutSavings, buyoutPct: o.buyoutPct, anticipatedValue: o.anticipatedValue }
 }
 
 export default function BidBoard({ project, version }: { project: ProjectDetail; version: Version }) {
@@ -61,6 +62,12 @@ export default function BidBoard({ project, version }: { project: ProjectDetail;
     else toast(next ? `Picked ${b.bidderName} for ${t.tradeName} · everyone sees it now` : `Cleared the pick on ${t.tradeName}`)
   }
   const patchTrade = async (t: Trade, body: object, ok?: string) => after(await run(() => api.patch<TradeReply>(`/trades/${t.tradeId}`, { ...body, rowRev: t.rowRev }), ok))
+  /** Buyout % or anticipated contract value typed on the board → the picked bid's buy savings (was: Trade summary buyout columns). */
+  async function saveBuyout(t: Trade, field: 'buyoutPct' | 'anticipatedValue', raw: string) {
+    const n = toNum(raw)
+    if (raw.trim() && n == null) return toast(`"${raw}" is not a number`, 'alert')
+    after(await run(() => api.put<TradeReply>(`/trades/${t.tradeId}/buyout`, n == null ? { clear: true } : { [field]: n }), 'Anticipated buyout saved'))
+  }
 
   const trades = data?.trades ?? []
   const zones = data?.zones ?? []
@@ -84,7 +91,8 @@ export default function BidBoard({ project, version }: { project: ProjectDetail;
   const unresolved = trades.filter(t => t.carriedValue == null).length
   const covered = trades.filter(t => t.bids.filter(b => b.isPosted).length >= GOOD_COVERAGE).length, wide = trades.filter(t => (spreadOf(t) ?? 0) >= WIDE_SPREAD).length
   const area = data.version.grossArea
-  const metric: string[] = [...(showBudget ? ['Budget', 'Δ budget'] : []), 'Lowest', 'Δ to lowest', ...(buyout ? ['Buyout %', 'Buyout savings'] : [])]
+  const metric: string[] = [...(showBudget ? ['Budget', 'Δ budget'] : []), 'Lowest', 'Δ to lowest', ...(buyout ? ['Buyout %', 'Buyout savings', 'Anticipated contract value'] : [])]
+  const bsav = trades.reduce((s, t) => s + (t.buyoutSavings ?? 0), 0)
   const W0 = 290, W1 = 176
   const zoneShare = (z: Zone) => tt ? trades.reduce((s, t) => s + (t.carriedValue ?? t.lowestValue ?? 0) * (t.zoneShares[z.zoneCode] ?? 0), 0) / tt : 0
   const lines = roll.data?.lines.filter(l => l.kind !== 'trades') ?? []
@@ -120,7 +128,8 @@ export default function BidBoard({ project, version }: { project: ProjectDetail;
         {rows.map(t => {
           const posted = t.bids.filter(b => b.isPosted).length; const pk = t.bids.find(b => b.isCarried); const cv = t.carriedValue
           const basis = cv ?? t.lowestValue ?? 0; const other = editing.get(String(t.tradeId))
-          const d2l = pk && pk.totalAmount != null && t.lowestValue != null ? pk.totalAmount - t.lowestValue : null
+          // Δ to lowest = picked value (the plug when set) − lowest, as HPM's "Delta to Lowest"
+          const d2l = cv != null && t.lowestValue != null && (pk || t.plugAmount) ? Math.round((cv - t.lowestValue) * 100) / 100 : null
           const psf = area > 0 && cv != null ? cv / area : null; const bm = t.benchmark
           const outOfRange = bm && psf != null && (psf < bm.lowPerSf * 0.9 || psf > bm.highPerSf * 1.1)
           return <tr key={t.tradeId} className={cv == null ? 'unres' : ''} style={other ? { outline: `2px solid ${other.colour}`, outlineOffset: -2 } : undefined}>
@@ -138,12 +147,12 @@ export default function BidBoard({ project, version }: { project: ProjectDetail;
               <button className={`adjb ${t.plugAmount ? 'plug' : ''} ${t.clientNote ? 'cl' : ''} ${t.teamNote ? 'in' : ''}`} onClick={() => canEdit && setAdj(t)} title="Adjust: plug, adjustment, client note, team note">
                 <Icon name={t.plugAmount ? 'bolt' : (t.clientNote || t.teamNote) ? 'note' : 'sliders'} size="s" /></button>
               <div className="pvt"><b>{cv == null ? <span className="tag r">Unresolved</span> : money(cv)}</b>
-                <small>{pk ? `${pk.bidderName}${t.adjustment ? ` · adj ${t.adjustment > 0 ? '+' : ''}${money(t.adjustment)}` : ''}` : t.plugAmount ? 'Plug value' : 'No bid picked'}</small>
+                <small>{t.plugAmount ? (pk ? `Plug · replaces ${pk.bidderName}` : 'Plug value') : pk ? `${pk.bidderName}${t.adjustment ? ` · adj ${t.adjustment > 0 ? '+' : ''}${money(t.adjustment)}` : ''}` : 'No bid picked'}</small>
                 {bm && psf != null && <small title={`Past ${bm.projects} similar projects: $${bm.lowPerSf}–$${bm.highPerSf}/SF (median $${bm.medianPerSf})`} style={{ color: outOfRange ? 'var(--bad, #d1344b)' : 'var(--muted)' }}>
                   ${psf.toFixed(2)}/SF {outOfRange ? '· outside past range' : `· range $${bm.lowPerSf}–${bm.highPerSf}`}</small>}</div></div></td>
             {showBudget && <><td className="n mut">{money(t.budgetValue)}</td><td className="n" style={{ color: (basis - (t.budgetValue ?? basis)) > 0 ? 'var(--bad,#d1344b)' : 'var(--good)' }}>{t.budgetValue == null ? '–' : `${basis - t.budgetValue > 0 ? '+' : ''}${money(basis - t.budgetValue)}`}</td></>}
-            <td className="n">{money(t.lowestValue)}</td><td className="n">{d2l == null ? '–' : d2l === 0 ? <span className="tag g">Lowest</span> : <span style={{ color: 'var(--warn)' }}>+{money(d2l)}</span>}</td>
-            {buyout && <><td className="n">{pct(t.buyoutPct)}</td><td className="n" style={{ color: 'var(--good)' }}>{t.budgetValue != null && cv != null ? money(t.budgetValue - cv) : '–'}</td></>}
+            <td className="n">{money(t.lowestValue)}</td><td className="n">{d2l == null ? '–' : d2l === 0 ? <span className="tag g">Lowest</span> : <span style={{ color: d2l > 0 ? 'var(--warn)' : 'var(--good)' }}>{d2l > 0 ? '+' : ''}{money(d2l)}</span>}</td>
+            {buyout && <BuyoutCells t={t} canEdit={canEdit && !!pk && (pk.totalAmount ?? 0) > 0} onSave={(f, v) => saveBuyout(t, f, v)} />}
             {Array.from({ length: maxB }, (_, bi) => <td key={bi} className="bc">{t.bids[bi] ? <Tile t={t} b={t.bids[bi]} posted={posted} onPick={() => pick(t, t.bids[bi])} onOpen={() => setDrawer({ t, b: t.bids[bi] })} />
               : bi === t.bids.length && canEdit ? <div className="btile add" onClick={() => setAddBidFor(t)}><Icon name="plus" size="s" />Invite</div> : null}</td>)}
             {zones.map(z => { const s = t.zoneShares[z.zoneCode] ?? 0; const v = basis * s
@@ -159,13 +168,14 @@ export default function BidBoard({ project, version }: { project: ProjectDetail;
           return <tr key={i} className={`${isCalc ? 'calc' : 'ind'} ${l.name.startsWith('Contract total') ? 'ct' : ''}`}>
             <td className="st" style={{ left: 0 }}><div className="trc">{l.kind === 'custom' && <span className="tag b">Custom</span>}<span>{l.name}</span>{l.ratePct != null && <span className="mut" style={{ marginLeft: 'auto', fontSize: 11 }}>{pct(l.ratePct, 3)}</span>}</div></td>
             <td className="st edge n" style={{ left: W0 }}><b>{money(l.amount)}</b></td>
-            {showBudget && <><td className="n mut">{money(b)}</td><td className="n">{b != null ? money(l.amount - b) : ''}</td></>}<td /><td />{buyout && <><td /><td /></>}
+            {showBudget && <><td className="n mut">{money(b)}</td><td className="n">{b != null ? money(l.amount - b) : ''}</td></>}<td /><td />{buyout && <><td /><td /><td /></>}
             <td colSpan={maxB} className="bc mut" style={{ fontSize: 11 }}>{isCalc ? 'Calculated' : l.kind === 'cost' ? (l.code === 'genreq' ? 'From Project overheads' : 'From Precon services') : ''}</td>
             {zones.map(z => { const v = l.zones[z.zoneCode] ?? l.amount * zoneShare(z)
               return [<td key={z.zoneId + 't'} className="n zt" style={{ ['--zc' as string]: z.colour ?? '#27624d' }}>{money(Math.round(v))}</td>, <td key={z.zoneId + 's'} className="n mut">{z.floorArea ? (v / z.floorArea).toFixed(2) : '–'}</td>] })}<td /></tr>
         })}
       </tbody></table></div>
       <div className="mbar">{([['Budget', money(bd)], ['Δ budget', (tt - bd > 0 ? '+' : '') + money(tt - bd), tt - bd > 0 ? 'bad' : 'good'], ['Trades total', money(tt), 'acc'], ['Δ to lowest', '+' + money(tt - lw), 'warn'], ['Lowest', money(lw)],
+        ...(buyout ? [['Buyout savings', money(bsav), 'good'], ['Anticipated trades total', money(tt - bsav)]] : []),
         ['Contract total', money(roll.data?.lines.find(l => l.name === 'Contract total')?.amount)], ['$/SF', area ? '$' + (tt / area).toFixed(2) : '–']] as [string, string, string?][]).map(([k, v, c]) =>
         <div key={k} className={`mi ${c ?? ''}`}><span>{k}</span><b>{v}</b></div>)}</div>
     </div>
@@ -205,8 +215,9 @@ function AdjustModal({ t, onClose, onSave }: { t: Trade; onClose(): void; onSave
     onSave({ ...(p == null ? { clearPlug: true } : { plugAmount: p }), adjustment: ad ?? 0, clientNote: cl, teamNote: tn })
   }}><Icon name="check" />Save</button></>}>
     <div className="adjm"><h4><Icon name="bolt" size="s" />Manual cost adjustment</h4>
-      <div className="fgrid"><div className="field"><label>Plug amount</label><input className="inp num" value={plug} onChange={e => setPlug(e.target.value)} placeholder="0" /><small>Used as the trade value when no bid is picked.</small></div>
-        <div className="field"><label>Adjustment to picked bid</label><input className="inp num" value={a} onChange={e => setA(e.target.value)} placeholder="0" /><small>Added to the picked bid's total.</small></div></div>
+      <div className="fgrid"><div className="field"><label>Plug amount</label><input className="inp num" value={plug} onChange={e => setPlug(e.target.value)} placeholder="0" /><small>Becomes the trade value — it replaces the picked bid too. Leave empty to use the picked bid.</small></div>
+        {/* Not in HPM: only shown when a trade already has one, so it can be cleared (was never part of the original popup). */}
+        {t.adjustment !== 0 && <div className="field"><label>Adjustment to picked bid</label><input className="inp num" value={a} onChange={e => setA(e.target.value)} placeholder="0" /><small>Added to the picked bid's total. Set to 0 to remove it.</small></div>}</div>
       <h4><Icon name="company" size="s" />Client note</h4><div className="field"><input className="inp" value={cl} onChange={e => setCl(e.target.value)} placeholder="Consolidated joint firestopping for better pricing" /></div>
       <h4><Icon name="note" size="s" />Team note</h4><div className="field"><textarea className="inp" rows={3} value={tn} onChange={e => setTn(e.target.value)} placeholder="Notes for your team…" /><small>Only your team sees this.</small></div></div>
   </Modal>
@@ -314,7 +325,7 @@ function ImportTradesModal({ versionId, onClose, onDone }: { versionId: number; 
   const { run, busy } = useAction(); const [check, setCheck] = useState<Check | null>(null)
   return <Modal wide title="Import trades and bidders from Excel" onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button>{check && <button className="btn g" onClick={() => setCheck(null)}>Upload another</button>}
     <button className="btn p" disabled={busy || !check?.ok} onClick={async () => { const r = await run(() => api.post<{ tradesAdded: number; tradesUpdated: number; bidsAdded: number }>(`/imports/${check!.token}/create`)); if (r) { onDone() } }}><Icon name="check" />Import</button></>}>
-    {!check ? <div className="drop"><Icon name="upload" size="l" /><div style={{ margin: '8px 0 4px' }}>Uses the <b>Trades</b> and <b>Bidders</b> sheets of the Gridline template. New CSI codes are added; existing trades get their budget and any new bidders.</div>
+    {!check ? <div className="drop"><Icon name="upload" size="l" /><div style={{ margin: '8px 0 4px' }}>Uses the <b>Trades</b> and <b>Bidders</b> sheets of the PreconicAI template. New CSI codes are added; existing trades get their budget and any new bidders.</div>
       <label className="btn p" style={{ marginTop: 10 }}><Icon name="folder" />Choose file<input type="file" accept=".xlsx" hidden onChange={async e => { const f = e.target.files?.[0]; if (!f) return; const fd = new FormData(); fd.append('file', f); const r = await run(() => api.post<Check>(`/versions/${versionId}/imports/check`, fd)); if (r) setCheck(r) }} /></label>
       <a className="btn" style={{ marginLeft: 8 }} href="/api/template.xlsx">Download template</a>{busy && <p className="muted">Checking…</p>}</div>
     : <><p><b>{check.fileName}</b> · {check.counts.Trades} trades · {check.counts.Bidders} bidders · {check.errors ? <span className="tag r">{check.errors} errors</span> : <span className="tag g">ready</span>}</p>
@@ -333,3 +344,16 @@ export function IndirectModal({ versionId, onClose, onDone }: { versionId: numbe
   </Modal>
 }
 
+
+/** Bid board buyout columns (was: Trade summary "Buyout %", "Buyout Savings", "Anticipated Contract Value"). Buyout % and the anticipated
+ *  contract value can be typed when a bid is picked; either one sets the picked bid's anticipated buy savings in Scope match. */
+function BuyoutCells({ t, canEdit, onSave }: { t: Trade; canEdit: boolean; onSave(field: 'buyoutPct' | 'anticipatedValue', v: string): void }) {
+  const why = canEdit ? undefined : 'Pick a bid to enter an anticipated buyout'
+  return <>
+    <td className="n">{canEdit ? <EditCell number value={t.buyoutPct ?? ''} onSave={v => onSave('buyoutPct', v)} placeholder="0" title="Buyout % of the picked value" className="bo" />
+      : <span className="mut" title={why}>{t.buyoutPct != null && t.carriedValue != null ? pct(t.buyoutPct) : '–'}</span>}</td>
+    <td className="n" style={{ color: (t.buyoutSavings ?? 0) > 0 ? 'var(--good)' : undefined }}>{t.buyoutSavings != null && t.carriedValue != null ? money(t.buyoutSavings) : '–'}</td>
+    <td className="n">{canEdit ? <EditCell number value={t.anticipatedValue ?? ''} onSave={v => onSave('anticipatedValue', v)} title="Anticipated contract value (picked value − buyout savings)" className="bo" />
+      : <span className="mut" title={why}>{t.anticipatedValue != null ? money(t.anticipatedValue) : '–'}</span>}</td>
+  </>
+}

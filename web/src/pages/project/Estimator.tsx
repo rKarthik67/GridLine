@@ -1,8 +1,8 @@
 // Estimator (was: the "Estimator" / Calculation test sandbox on the Pricing review summary).
 // Change any input and see how the contract total responds — nothing here is saved.
-// It runs the same roll-up rules as the server (@gridline/calc), starting from this version's real numbers.
+// It runs the same roll-up rules as the server (@preconicai/calc), starting from this version's real numbers.
 import { useMemo, useState } from 'react'
-import { calcSummary, type SummaryIn } from '@gridline/calc'
+import { calcSummary, type SummaryIn } from '@preconicai/calc'
 import type { RollUpData } from '../../api/types'
 import { Modal, toNum } from '../../components/ui'
 import { Icon } from '../../components/Icon'

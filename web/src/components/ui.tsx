@@ -1,5 +1,5 @@
 // Small shared building blocks (modal, drawer, menus, toggles, inline editors) styled by the prototype CSS.
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { Icon } from './Icon'
 import { api, ApiError } from '../api/client'
 import { useToast } from '../app/toast'
@@ -10,9 +10,47 @@ export function Modal({ title, onClose, children, footer, wide }: { title: React
     <div className="mh"><h3>{title}</h3><button className="btn g ic x" onClick={onClose} aria-label="Close"><Icon name="x" /></button></div>
     <div className="mb">{children}</div>{footer && <div className="mf">{footer}</div>}</div></div>
 }
-export function Drawer({ head, onClose, children }: { head: ReactNode; onClose(): void; children: ReactNode }) {
+/** Optional user-resizable width for a Drawer: drag the left edge (or focus it and use ←/→); double-click resets.
+ *  The width is remembered per `key` in localStorage. */
+export interface DrawerResize { key: string; defaultWidth?: number; min?: number }
+
+const clampWidth = (w: number, min: number) => Math.round(Math.max(min, Math.min(w, window.innerWidth - 48)))
+
+function useDrawerWidth(resize?: DrawerResize) {
+  const storeKey = resize ? `preconicai.drawer.${resize.key}` : null
+  const min = resize?.min ?? 360; const def = resize?.defaultWidth ?? 560
+  const [width, setWidth] = useState<number | null>(() => {
+    if (!storeKey) return null
+    try { const v = Number(localStorage.getItem(storeKey)); return v > 0 ? clampWidth(v, min) : clampWidth(def, min) } catch { return clampWidth(def, min) }
+  })
+  const save = (w: number) => { if (storeKey) try { localStorage.setItem(storeKey, String(w)) } catch { /* private mode */ } }
+  // Keep it on screen when the window gets smaller.
+  useEffect(() => {
+    if (!storeKey) return
+    const onResize = () => setWidth(w => w == null ? w : clampWidth(w, min))
+    addEventListener('resize', onResize); return () => removeEventListener('resize', onResize)
+  }, [storeKey, min])
+  return { width, min, def, set: (w: number) => { const c = clampWidth(w, min); setWidth(c); save(c) } }
+}
+
+export function Drawer({ head, onClose, children, resize }: { head: ReactNode; onClose(): void; children: ReactNode; resize?: DrawerResize }) {
   useEffect(() => { const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose(); addEventListener('keydown', k); return () => removeEventListener('keydown', k) }, [onClose])
-  return <><div className="scrim" onMouseDown={onClose} style={{ background: '#161a2e33' }} /><div className="drawer" role="dialog" aria-modal="true">
+  const dw = useDrawerWidth(resize)
+  function startDrag(e: ReactPointerEvent<HTMLDivElement>) {
+    e.preventDefault()
+    // The resizing state goes on <body> (not the drawer) so the drawer's slide-in animation isn't restarted.
+    const handle = e.currentTarget; handle.setPointerCapture(e.pointerId); document.body.classList.add('drawer-resizing')
+    const move = (ev: PointerEvent) => dw.set(window.innerWidth - ev.clientX)
+    const up = (ev: PointerEvent) => { handle.releasePointerCapture(ev.pointerId); document.body.classList.remove('drawer-resizing'); handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', up); handle.removeEventListener('pointercancel', up) }
+    handle.addEventListener('pointermove', move); handle.addEventListener('pointerup', up); handle.addEventListener('pointercancel', up)
+  }
+  return <><div className="scrim" onMouseDown={onClose} style={{ background: '#161a2e33' }} /><div className="drawer" role="dialog" aria-modal="true" style={dw.width != null ? { width: dw.width } : undefined}>
+    {resize && <div className="drawer-grip" role="separator" aria-orientation="vertical" aria-label="Resize panel" tabIndex={0}
+      aria-valuenow={dw.width ?? undefined} aria-valuemin={dw.min}
+      title="Drag to resize · double-click to reset"
+      onPointerDown={startDrag}
+      onDoubleClick={() => dw.set(dw.def)}
+      onKeyDown={e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); dw.set((dw.width ?? dw.def) + (e.key === 'ArrowLeft' ? 32 : -32)) } }} />}
     <div className="mh">{head}<button className="btn g ic x" onClick={onClose} aria-label="Close" style={{ marginLeft: 'auto' }}><Icon name="x" /></button></div>
     <div className="mb" style={{ overflow: 'auto', flex: 1 }}>{children}</div></div></>
 }

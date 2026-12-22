@@ -2,7 +2,7 @@
 Bid portal — View bid request
 
 ### Summary
-An invited subcontractor opens a private, token-gated link (`/bid/:token`, no sign-in) and sees the project name, trade name, the GC's company name, the bid due date, an optional message from the estimator, and the trade's scope lines to review before answering. This is the sub's only entry point into Gridline — there is no account, no password, just the link.
+An invited subcontractor opens a private, token-gated link (`/bid/:token`, no sign-in) and sees the project name, trade name, the GC's company name, the bid due date, an optional message from the estimator, and the trade's scope lines to review before answering. This is the sub's only entry point into PreconicAI — there is no account, no password, just the link.
 
 ### User story
 As an invited subcontractor, I want to open my private bid link and see the scope I'm being asked to price so that I can review the requirements before entering my numbers.

@@ -68,11 +68,11 @@ driving the number before I submit a bid.
   zones: Zone[], indirect: IndirectRow[], markups: MarkupRow[], zoneReserves: string[], carveOuts: CarveOuts, input }`.
   `SummaryLineDto = { name, kind, code?, ratePct?, amount, perArea, pctOfContract, zones, budgetAmount?, editable?, isOff? }`.
 
-**Backend:** `GET /versions/{id:long}/price-roll-up` → `SummaryEndpoints.Build` (`api/src/Gridline.Api/Endpoints/SummaryEndpoints.cs`).
+**Backend:** `GET /versions/{id:long}/price-roll-up` → `SummaryEndpoints.Build` (`api/src/Preconic.Api/Endpoints/SummaryEndpoints.cs`).
 - Auth/scope: `Access.Version(w, id, "viewer")` — any project member (or admin/editor fallback) can view; read-only,
   `Work.Begin` opens a transaction that is never committed ("read only: never committed").
 - Business logic: calls `Recalc.SummaryInput(w, versionId)` to assemble a `SummaryIn` from live trade/cost data,
-  then `Rules.Summary(input)` (pure calc, mirrors the TypeScript `@gridline/calc` the browser uses) to build the
+  then `Rules.Summary(input)` (pure calc, mirrors the TypeScript `@preconicai/calc` the browser uses) to build the
   line list; computes `Rules.TotalsHash(...)`; also loads zone info (`ProjectEndpoints.Zones`), `IndirectItem` rows,
   switched-off `VersionMarkup` codes, `ProjectEndpoints.Markups`, `Recalc.ZoneReserveCodes`, and fee carve-outs
   (`CarveOuts`). Nothing is written to `RollupLine`/`RollupZone`/`CalcRun` by this GET — those tables are only

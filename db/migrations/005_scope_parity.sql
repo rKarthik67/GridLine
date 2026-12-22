@@ -1,6 +1,6 @@
 -- Gridline v2 · migration 005 · scope match parity with today's scope leveling, qualifications,
 -- and the tables for options, savings ideas, provisional sums and unit rates (built now, switched off).
-SET search_path = gridline, public;
+SET search_path = preconicai, public;
 
 -- bidder columns: hide a lane on scope match (was: hide subcontractor); lane order is LaneNo
 ALTER TABLE Bid ADD COLUMN IF NOT EXISTS HiddenInScope boolean NOT NULL DEFAULT false;

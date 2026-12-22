@@ -9,31 +9,31 @@
 --       expenses     = CostKit + CostKitItem               (ExpenseTemplates / ExpenseCategories / ExpenseItems)
 --     Every template gets a description, business unit, author, last change and RowRev; names are unique per company and type.
 -- Safe to run more than once.
-SET search_path = gridline, public;
+SET search_path = preconicai, public;
 
 -- ---------------------------------------------------------------- 1. bigint ids
 DO $$
 DECLARE v record; col record; defs jsonb := '[]'::jsonb; d jsonb;
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM information_schema.columns ic JOIN information_schema.tables it USING (table_schema, table_name)
-                 WHERE ic.table_schema = 'gridline' AND it.table_type = 'BASE TABLE' AND ic.data_type IN ('integer', 'smallint') AND ic.column_name LIKE '%id') THEN
+                 WHERE ic.table_schema = 'preconicai' AND it.table_type = 'BASE TABLE' AND ic.data_type IN ('integer', 'smallint') AND ic.column_name LIKE '%id') THEN
     RETURN;
   END IF;
   -- remember the views (oldest first, so ones built on others come back in order), then drop them
   FOR v IN SELECT c.oid, c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-           WHERE n.nspname = 'gridline' AND c.relkind = 'v' ORDER BY c.oid LOOP
+           WHERE n.nspname = 'preconicai' AND c.relkind = 'v' ORDER BY c.oid LOOP
     defs := defs || jsonb_build_object('name', v.relname, 'def', pg_get_viewdef(v.oid));
   END LOOP;
   FOR d IN SELECT * FROM jsonb_array_elements(defs) ORDER BY 1 DESC LOOP
-    EXECUTE format('DROP VIEW IF EXISTS gridline.%I CASCADE', d->>'name');
+    EXECUTE format('DROP VIEW IF EXISTS preconicai.%I CASCADE', d->>'name');
   END LOOP;
   FOR col IN SELECT ic.table_name, ic.column_name FROM information_schema.columns ic JOIN information_schema.tables it USING (table_schema, table_name)
-           WHERE ic.table_schema = 'gridline' AND it.table_type = 'BASE TABLE' AND ic.data_type IN ('integer', 'smallint') AND ic.column_name LIKE '%id'
+           WHERE ic.table_schema = 'preconicai' AND it.table_type = 'BASE TABLE' AND ic.data_type IN ('integer', 'smallint') AND ic.column_name LIKE '%id'
            ORDER BY (ic.is_identity = 'YES') DESC LOOP
-    EXECUTE format('ALTER TABLE gridline.%I ALTER COLUMN %I TYPE bigint', col.table_name, col.column_name);
+    EXECUTE format('ALTER TABLE preconicai.%I ALTER COLUMN %I TYPE bigint', col.table_name, col.column_name);
   END LOOP;
   FOR d IN SELECT * FROM jsonb_array_elements(defs) LOOP
-    EXECUTE format('CREATE OR REPLACE VIEW gridline.%I AS %s', d->>'name', d->>'def');
+    EXECUTE format('CREATE OR REPLACE VIEW preconicai.%I AS %s', d->>'name', d->>'def');
   END LOOP;
 END $$;
 -- identity sequences follow their column (int sequences would still stop at 2.1 billion)
@@ -41,7 +41,7 @@ DO $$ DECLARE s record; BEGIN
   FOR s IN SELECT format('%I.%I', sn.nspname, sc.relname) AS seq FROM pg_depend dep
            JOIN pg_class sc ON sc.oid = dep.objid AND sc.relkind = 'S' JOIN pg_namespace sn ON sn.oid = sc.relnamespace
            JOIN pg_sequence q ON q.seqrelid = sc.oid
-           WHERE sn.nspname = 'gridline' AND q.seqtypid <> 'bigint'::regtype LOOP
+           WHERE sn.nspname = 'preconicai' AND q.seqtypid <> 'bigint'::regtype LOOP
     EXECUTE format('ALTER SEQUENCE %s AS bigint', s.seq);
   END LOOP;
 END $$;

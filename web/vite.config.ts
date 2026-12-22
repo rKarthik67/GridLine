@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 // Dev server: the app on :5173, API and live hub proxied to the .NET backend on :5080.
 export default defineConfig({
   plugins: [react()],
-  resolve: { alias: { '@gridline/calc': fileURLToPath(new URL('./packages/calc/src/index.ts', import.meta.url)) } },
+  resolve: { alias: { '@preconicai/calc': fileURLToPath(new URL('./packages/calc/src/index.ts', import.meta.url)) } },
   server: {
     port: 5173,
     proxy: {

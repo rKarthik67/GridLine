@@ -1,4 +1,4 @@
-# Gridline — Platform Architecture (shared reference, not a ticket)
+# PreconicAI — Platform Architecture (shared reference, not a ticket)
 
 Every ticket under `app md/<Page>/*.md` is a developer build ticket for one feature of one page. This file is
 the shared background they all point back to instead of repeating: the plumbing every ticket's "Technical spec"
@@ -12,7 +12,7 @@ from `D:\NCC_CODES_Specialized\FullOverRide-codes\gridline` as of 2026-11-04.
 - **Backend**: `api/` — ASP.NET Core minimal API on **.NET 10**, Dapper for SQL (no ORM/EF), QuestPDF for PDF
   generation, ClosedXML/DocumentFormat.OpenXml for Excel import/export, PdfPig for reading uploaded PDFs,
   SignalR for realtime (`/hubs/project`).
-- **Database**: PostgreSQL, schema `gridline` (search_path `gridline,public`), raw SQL migrations in `db/migrations/`
+- **Database**: PostgreSQL, schema `preconicai` (search_path `preconicai,public`), raw SQL migrations in `db/migrations/`
   (001_init.sql → 007_fee_carveouts.sql), no migration framework — files are applied in order. `db/gen_seed.py`
   generates `002_seed.sql`.
 - Single process serves both: if `web/dist` exists, the API host serves the built SPA as static files and
@@ -57,8 +57,8 @@ Each tab component receives `{ project: ProjectDetail, version: Version, pageKey
 ## Frontend conventions
 
 - **API client** (`web/src/api/client.ts`): thin `fetch` wrapper. Every request carries header `X-Tab-Id` (a
-  per-browser-tab UUID in `sessionStorage`, key `gridline.tab`) and `Authorization: Bearer <token>` from
-  `localStorage` (key `gridline.token`). Base path is always `/api`. `api.download()` is used for file exports
+  per-browser-tab UUID in `sessionStorage`, key `preconicai.tab`) and `Authorization: Bearer <token>` from
+  `localStorage` (key `preconicai.token`). Base path is always `/api`. `api.download()` is used for file exports
   (reads the filename from `Content-Disposition`). Non-2xx responses throw `ApiError {status, message, code,
   detail}`; a 401 clears the stored token.
 - **Auth state** (`web/src/app/auth.tsx`): `useAuth()` — not read in this pass in depth per-page, but every
@@ -97,7 +97,7 @@ Each tab component receives `{ project: ProjectDetail, version: Version, pageKey
   - `GET /api/health` is anonymous (checks DB connectivity + max `SchemaChange.ChangeNo`).
   - `/hubs/project` is the SignalR hub endpoint.
   - Fallback: unknown `/api/*` → 404 problem+json; everything else (when `web/dist` exists) → `index.html`.
-- **Auth** (`Infrastructure/Auth.cs`): custom scheme `"Gridline"` (`TokenAuthHandler`), opaque bearer tokens —
+- **Auth** (`Infrastructure/Auth.cs`): custom scheme `"PreconicAI"` (`TokenAuthHandler`), opaque bearer tokens —
   not JWT. Token is a random 32-byte value, only its SHA-256 hash is stored (`LoginToken.TokenHash`); looked up
   per request (30s in-memory cache keyed `tok:<token>`), must be unrevoked and unexpired. SignalR passes the
   same token as `?access_token=` on the websocket URL. `CurrentUser` carries `Roles` and `Capabilities` (from
@@ -129,12 +129,12 @@ Each tab component receives `{ project: ProjectDetail, version: Version, pageKey
   uploads (bid board/scope templates) logging `ImportBatch`/`ImportIssue`. `Export/ExportEndpoints.cs` generates
   PDFs (QuestPDF) and Excel workbooks (ClosedXML) for bid board, scope match and price roll-up, logging
   `ExportRun`.
-- **Db.cs**: opens `NpgsqlDataSource` with `SearchPath = gridline,public`, 300s command timeout (for big
+- **Db.cs**: opens `NpgsqlDataSource` with `SearchPath = preconicai,public`, 300s command timeout (for big
   imports), custom Dapper type handlers for `JsonElement`→jsonb and `DateOnly`.
 
 ## Database conventions (`db/migrations/001_init.sql` plus later files)
 
-- Schema `gridline`; ~70 tables covering: identity/access (`AppUser`, `AccessRole`, `RoleGrant`, `UserRole`,
+- Schema `preconicai`; ~70 tables covering: identity/access (`AppUser`, `AccessRole`, `RoleGrant`, `UserRole`,
   `LoginToken`, `UserPreference`), company reference data (`CompanyProfile`, `Division`, `Branch`, `StaffRole`,
   `Staff`, `Setting`, `UsState`, `County`, `CodeEdition`, `CodeGroup`, `WorkCode`, `UnitOfMeasure`, `MarkupType`,
   `BondBand`, `TravelRate`), subcontractor directory (`TradePartner`, `PartnerBranch`, `PartnerPerson`,
@@ -149,7 +149,7 @@ Each tab component receives `{ project: ProjectDetail, version: Version, pageKey
   `QualificationSet`, `QualificationSetLine`, `PriceOption`, `PriceOptionTrade`, `PriceOptionBid`,
   `ProvisionalSum`, `ProvisionalSumBid`, `UnitRate`, `UnitRateBid` (005), zones (006), fee carve-outs (007).
 - **Generic triggers**: `TouchRow()` (sets an updated-at column) is attached via a loop (`CREATE TRIGGER TrgTouch
-  ... EXECUTE FUNCTION gridline.TouchRow()`) to every table that has the relevant column. `SetProjectId()`
+  ... EXECUTE FUNCTION preconicai.TouchRow()`) to every table that has the relevant column. `SetProjectId()`
   denormalizes `ProjectId` onto child rows on insert/update (`TrgTradeProject` on `Trade`, `TrgBidProject` on
   `Bid`) so queries don't need deep joins just to scope by project.
 - **View**: `WhoIsHere` (referenced by `ProjectHub.Rows`) — presence joined with user display info.

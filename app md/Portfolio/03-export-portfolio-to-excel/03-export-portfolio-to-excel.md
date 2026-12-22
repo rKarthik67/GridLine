@@ -4,11 +4,11 @@ Portfolio — Export portfolio to Excel
 ### Summary
 The "Export" button downloads a single-sheet `.xlsx` snapshot of every project the current user can see —
 project number, stage, client, trades picked, and contract total — for offline sharing or reporting outside
-Gridline.
+PreconicAI.
 
 ### User story
 As a manager, I want to export the whole portfolio to a spreadsheet, so that I can share a status snapshot with
-people who don't have a Gridline login or build it into another report.
+people who don't have a PreconicAI login or build it into another report.
 
 ### Acceptance criteria
 - [ ] Clicking "Export" (top-right action bar) calls the download helper; on success it shows a toast "Exported
@@ -29,7 +29,7 @@ people who don't have a Gridline login or build it into another report.
       `Contract total` use currency format `$#,##0;[Red]-$#,##0`. An Excel autofilter is applied over the header
       + data range; columns are auto-sized afterwards.
 - [ ] Rows are ordered `BidDueOn NULLS LAST, ProjectNo` — **not** favourites-first like the on-screen list.
-- [ ] The downloaded file name is `Gridline portfolio {yyyy-MM-dd}.xlsx` (today's date at generation time),
+- [ ] The downloaded file name is `PreconicAI portfolio {yyyy-MM-dd}.xlsx` (today's date at generation time),
       sanitized of invalid filename characters; the browser-side fallback name if the response header is missing
       is `Portfolio.xlsx`.
 

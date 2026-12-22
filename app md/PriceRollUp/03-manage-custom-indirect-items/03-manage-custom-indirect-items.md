@@ -51,7 +51,7 @@ that I can capture project-specific costs that don't fit the standard markup typ
   (`web/src/api/types.ts`); the roll-up line for a custom item is matched to its `IndirectRow` via
   `data.indirect.find(i => i.itemName === l.name)`.
 
-**Backend:** all in `api/src/Gridline.Api/Endpoints/SummaryEndpoints.cs`.
+**Backend:** all in `api/src/Preconic.Api/Endpoints/SummaryEndpoints.cs`.
 - `POST /versions/{id:long}/indirect` — request `IndirectIn(ItemName, Amount, OutsideFee, SortOrder, Description,
   IsOff)`. `Access.Version(w, id)` (editor, unlocked). Validates `ItemName` non-blank. Inserts into `IndirectItem`
   with `SortOrder` defaulting to `max(SortOrder)+1` for the version when not supplied. Calls

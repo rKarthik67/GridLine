@@ -34,7 +34,7 @@ export default function Admin() {
   </Shell>
 }
 const DESC: Record<AdminKey, string> = {
-  company: 'Your company name, project numbering and brand colours. Everything in Gridline belongs to your company and only your people can see it.',
+  company: 'Your company name, project numbering and brand colours. Everything in PreconicAI belongs to your company and only your people can see it.',
   people: 'Who can sign in and what they can do. Invite estimators, managers, viewers and other administrators by email.',
   partners: 'The subcontractors and suppliers you invite to bid. New names typed on a bid board are added here automatically.',
   staff: 'Employees for crew plans and precon teams, and the employee roles with their default posting rates.',
@@ -83,7 +83,7 @@ function SecurityAndData() {
     ['Passwords', 'PBKDF2-SHA256, at least 10 mixed characters. 8 wrong attempts lock an account for 15 minutes.', true],
     ['Sessions', '12 hours, or 30 days with "keep me signed in". Revocable per person; a password change signs everything else out.', true],
     ['Audit trail', 'Every change is recorded with who, when and on what. Administrators see the full company trail.', true],
-    ['Encryption in transit', 'HTTPS is terminated at the reverse proxy in front of Gridline; HSTS is on when enabled by the host.', true],
+    ['Encryption in transit', 'HTTPS is terminated at the reverse proxy in front of PreconicAI; HSTS is on when enabled by the host.', true],
     ['Single sign-on (Entra ID / Okta)', 'On the roadmap. Password sign-in stays available.', false],
     ['Two-factor authentication', 'On the roadmap.', false],
   ]
@@ -283,7 +283,7 @@ function Audit() {
     <div className="pills" style={{ marginBottom: 10 }}>{FILTERS.map(([k, l]) => <button key={k} aria-pressed={verb === k} onClick={() => setVerb(k)}>{l}</button>)}</div>
     {!data ? <Loading what="the audit trail" /> : <div className="timeline">{rows.map(e => <div key={e.eventId} className="li" style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '6px 0', borderBottom: '1px solid var(--line)' }}>
       <span className="pa" style={{ background: e.colour ?? '#888', width: 28, height: 28, borderRadius: '50%', display: 'grid', placeItems: 'center', color: '#fff', fontSize: 11, fontWeight: 800, flex: 'none' }}>{e.initials ?? 'SY'}</span>
-      <div style={{ flex: 1, minWidth: 0 }}><b>{e.personName ?? 'Gridline'}</b> {describe(e.verb)}{e.projectNo && <> on <b>{e.projectName}</b> <span className="code">{e.projectNo}</span></>}
+      <div style={{ flex: 1, minWidth: 0 }}><b>{e.personName ?? 'PreconicAI'}</b> {describe(e.verb)}{e.projectNo && <> on <b>{e.projectName}</b> <span className="code">{e.projectNo}</span></>}
         <div className="muted" style={{ fontSize: 11.5 }}>{new Date(e.happenedAt).toLocaleString()} · {e.verb}</div></div></div>)}
       {!rows.length && <div className="empty">Nothing yet.</div>}
       {rows.length >= 100 && <div className="tb" style={{ border: 0, justifyContent: 'center' }}><button className="btn" disabled={isFetching} onClick={more}>Load older</button></div>}</div>}

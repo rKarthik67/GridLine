@@ -5,7 +5,7 @@
     "moduleResolution": "bundler", "allowImportingTsExtensions": true, "verbatimModuleSyntax": true, "moduleDetection": "force",
     "noEmit": true, "jsx": "react-jsx", "resolveJsonModule": true,
     "strict": true, "noUnusedLocals": true, "noUnusedParameters": true, "noFallthroughCasesInSwitch": true,
-    "paths": { "@gridline/calc": ["./packages/calc/src/index.ts"] }
+    "paths": { "@preconicai/calc": ["./packages/calc/src/index.ts"] }
   },
   "include": ["src", "packages/calc/src"]
 }

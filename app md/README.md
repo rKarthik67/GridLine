@@ -1,6 +1,6 @@
-# Gridline — Developer build tickets
+# PreconicAI — Developer build tickets
 
-This folder documents the existing Gridline application (`D:\NCC_CODES_Specialized\FullOverRide-codes\gridline`)
+This folder documents the existing PreconicAI application (`D:\NCC_CODES_Specialized\FullOverRide-codes\gridline`)
 as **developer build tickets**: one markdown file per distinct feature of each page/tab, written so a developer
 could rebuild that exact feature — frontend, backend endpoint, and database — from the ticket alone. They
 describe verified current behavior (read from the real code), not a proposal.

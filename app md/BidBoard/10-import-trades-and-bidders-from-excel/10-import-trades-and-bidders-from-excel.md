@@ -2,13 +2,13 @@
 Bid board — Import trades and bidders from Excel
 
 ### Summary
-"Import trades" lets the estimator upload a filled-in copy of the Gridline Excel template's Trades/Bidders sheets, see a dry-run check (row counts, validation issues, and which trades are new vs. updates) before anything is written, and then commit the import in one transaction — adding new CSI codes, updating existing trades' budgets, and adding new bidders with their bids.
+"Import trades" lets the estimator upload a filled-in copy of the PreconicAI Excel template's Trades/Bidders sheets, see a dry-run check (row counts, validation issues, and which trades are new vs. updates) before anything is written, and then commit the import in one transaction — adding new CSI codes, updating existing trades' budgets, and adding new bidders with their bids.
 
 ### User story
 As an estimator with an existing bid tab spreadsheet, I want to upload it and see what will change before committing, so that I can bulk-load trades and bidders without manually re-entering each one and without risking a bad import.
 
 ### Acceptance criteria
-- [ ] "Import trades" is shown only to editors; it opens a modal explaining it uses the Trades and Bidders sheets of the Gridline template, that new CSI codes are added and existing trades get their budget and any new bidders, with a "Download template" link (`/api/template.xlsx`).
+- [ ] "Import trades" is shown only to editors; it opens a modal explaining it uses the Trades and Bidders sheets of the PreconicAI template, that new CSI codes are added and existing trades get their budget and any new bidders, with a "Download template" link (`/api/template.xlsx`).
 - [ ] Choosing a `.xlsx` file immediately uploads it for checking; a non-`.xlsx` file is rejected ("Only .xlsx workbooks can be imported. In Excel, use Save As → Excel Workbook.").
 - [ ] The check step **writes nothing to live tables** — only an `ImportBatch`/`ImportIssue` audit record — and returns: file name, per-sheet counts, an ok/not-ok flag, a list of issues (sheet, row, severity, message), and a preview table of trades (CSI, title, budget, bidder count, "New" vs. "Update").
 - [ ] Errors (`severity: 'error'`) block the Import button; warnings do not.

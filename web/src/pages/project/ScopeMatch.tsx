@@ -3,7 +3,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { calcTrade, parseAnswer } from '@gridline/calc'
+import { calcTrade, parseAnswer } from '@preconicai/calc'
 import { api } from '../../api/client'
 import type { BidBoardData, Bid, ProjectDetail, TradeAlternate, TradeUnitPrice, ScopeAnswer, ScopeData, ScopeLine, Trade, TradeReply, Version } from '../../api/types'
 import { PageHead } from '../../components/Shell'
@@ -56,7 +56,7 @@ export default function ScopeMatch({ project, version }: { project: ProjectDetai
   const { data, error, isLoading } = useQuery({ queryKey: key, queryFn: () => api.get<ScopeData>(`/trades/${tradeId}/scope`), enabled: !!tradeId })
   const [tab, setTab] = useState<Tab>(() => (['alternates', 'unitprices', 'estimate', 'scratch', 'files', 'quals', 'inbox'].includes(sp.get('tab') ?? '') ? sp.get('tab') as Tab : 'items')); const feats = useFeatures().data; const [sel, setSel] = useState<number | null>(null); const [cell, setCell] = useState<{ l: number; b: number } | null>(null)
   const [q, setQ] = useState(''); const [hit, setHit] = useState(0); const [gaps, setGaps] = useState(false)
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set()); const [addBid, setAddBid] = useState(false); const [bidOpen, setBidOpen] = useState<number | null>(null); const [picker, setPicker] = useState(false)
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set()); const [collapsedBuy, setCollapsedBuy] = useState(false); const [addBid, setAddBid] = useState(false); const [bidOpen, setBidOpen] = useState<number | null>(null); const [picker, setPicker] = useState(false)
   const [ctx, setCtx] = useState<{ x: number; y: number; items: CtxItem[] } | null>(null); const [ask, setAsk] = useState<{ title: string; label: string; initial?: string; multiline?: boolean; number?: boolean; save(v: string): void } | null>(null)
   const nav = useNavigate()
   const others = useOthersFocus('answer')
@@ -96,10 +96,10 @@ export default function ScopeMatch({ project, version }: { project: ProjectDetai
       }
       const all = [...map.values()]
       const o = calcTrade({ tradeId: d.trade.tradeId, adjustment: d.trade.adjustment, plugAmount: d.trade.plugAmount, budgetValue: d.trade.budgetValue,
-        bids: d.trade.bids.map(b => ({ bidId: b.bidId, isPosted: b.isPosted, isCarried: b.isCarried, state: b.state, baseAmount: b.baseAmount })),
+        bids: d.trade.bids.map(b => ({ bidId: b.bidId, isPosted: b.isPosted, isCarried: b.isCarried, state: b.state, baseAmount: b.baseAmount, buyoutSavings: b.buyoutSavings })),
         lines: d.lines.map(l => ({ lineId: l.lineId, section: l.section, isHeading: l.isHeading, skipInAdjustments: l.skipInAdjustments })),
         answers: all.map(a => ({ lineId: a.lineId, bidId: a.bidId, kind: a.kind, amount: a.amount })) })
-      const trade = { ...d.trade, carriedValue: o.carriedValue, lowestValue: o.lowestValue, bids: d.trade.bids.map(b => { const x = o.bids.find(y => y.bidId === b.bidId)!; return { ...b, scopeAdjustments: x.scopeAdjustments, totalAmount: x.totalAmount, rank: x.rank } }) }
+      const trade = { ...d.trade, carriedValue: o.carriedValue, lowestValue: o.lowestValue, buyoutSavings: o.buyoutSavings, buyoutPct: o.buyoutPct, anticipatedValue: o.anticipatedValue, bids: d.trade.bids.map(b => { const x = o.bids.find(y => y.bidId === b.bidId)!; return { ...b, scopeAdjustments: x.scopeAdjustments, totalAmount: x.totalAmount, rank: x.rank } }) }
       return { ...d, answers: all, trade }
     })
     const r = await run(() => api.put<{ answers: ScopeAnswer[]; trade: Trade; totalsHash: string }>('/answers', { items: items.map(i => ({ ...i, rowRev: answers.get(akey(i.lineId, i.bidId))?.rowRev ?? 0 })) }))
@@ -209,13 +209,22 @@ export default function ScopeMatch({ project, version }: { project: ProjectDetai
     {tab === 'inbox' && <InboxTab data={data} vid={vid} canEdit={canEdit} onChanged={() => { reload(); qc.invalidateQueries({ queryKey: vkey('bid-board', vid) }) }} />}</div></div></>
 
   // ------------------------------------------------------------------ the spreadsheet grid (RevoGrid): rows, columns and edits
+  // 'bhead' + 'buy' rows = PROCUREMENT ANALYSIS (was: HPM trade scope group 20): per bidder, anticipated buy savings ($) typed,
+  // the % and the anticipated contract amount calculated from the bid total.
+  type BuyRow = 'sav' | 'pct' | 'contract'
   type SRow = { kind: 'sec'; sec: ScopeLine['section']; name: string; lock: string | null; n: number } | { kind: 'line'; l: ScopeLine } | { kind: 'zchk' } | { kind: 'tot'; which: 'base' | 'adj' | 'total' }
-  const rk = (r: SRow) => r.kind === 'sec' ? 's' + r.sec : r.kind === 'line' ? 'l' + r.l.lineId : r.kind === 'tot' ? 't' + r.which : 'zchk'
+    | { kind: 'bhead' } | { kind: 'buy'; which: BuyRow }
+  const rk = (r: SRow) => r.kind === 'sec' ? 's' + r.sec : r.kind === 'line' ? 'l' + r.l.lineId : r.kind === 'tot' ? 't' + r.which : r.kind === 'bhead' ? 'bhead' : r.kind === 'buy' ? 'buy' + r.which : 'zchk'
+  const BUY_LABEL: Record<BuyRow, string> = { sav: 'Anticipated buy savings ($)', pct: 'Anticipated buy savings (%)', contract: 'Anticipated contract amount' }
+  const buyPct = (b: Bid) => b.totalAmount != null && b.totalAmount > 0 ? Math.round((b.buyoutSavings ?? 0) / b.totalAmount * 10000) / 100 : null
+  const buyContract = (b: Bid) => b.totalAmount == null ? null : Math.round((b.totalAmount - (b.buyoutSavings ?? 0)) * 100) / 100
+  const buyValue = (b: Bid, w: BuyRow) => w === 'sav' ? b.buyoutSavings : w === 'pct' ? buyPct(b) : buyContract(b)
   const rows: SRow[] = []
   for (const [sec, name, lock] of SECTIONS) { const ls = lines.filter(l => l.section === sec); rows.push({ kind: 'sec', sec, name, lock, n: ls.filter(l => !l.isHeading).length })
     if (collapsed.has(sec)) continue
     for (const l of ls) { if (gaps && l.section !== 'zone' && !l.isHeading && !isGap(l)) continue; rows.push({ kind: 'line', l }) }
     if (sec === 'zone' && ls.length) rows.push({ kind: 'zchk' }) }
+  if (!gaps) { rows.push({ kind: 'bhead' }); if (!collapsedBuy) rows.push({ kind: 'buy', which: 'sav' }, { kind: 'buy', which: 'pct' }, { kind: 'buy', which: 'contract' }) }
   const totRows: SRow[] = [{ kind: 'tot', which: 'base' }, { kind: 'tot', which: 'adj' }, { kind: 'tot', which: 'total' }]
   const numbered = lines.filter(x => !x.isHeading)
   const rowClsOf = (l: ScopeLine) => [l.isHeading ? 'hd3' : '', l.section === 'zone' ? 'zrow' : '', l === remLine ? 'zrem' : '', sel === l.lineId ? 'on' : '', isGap(l) ? 'gaprow' : '',
@@ -242,7 +251,8 @@ export default function ScopeMatch({ project, version }: { project: ProjectDetai
     { prop: 'no', name: '#', size: 54, pin: 'start', drag: r => canEdit && r.kind === 'line' && r.l.section === 'tradeitem', value: r => r.kind === 'line' && !r.l.isHeading ? numbered.indexOf(r.l) + 1 : '',
       show: (r, h) => r.kind === 'line' && r.l.section === 'zone' ? h('i', { class: 'sw', style: { background: (r.l.zoneId != null && zoneOf.get(r.l.zoneId)?.colour) || '#27624d' } }) : r.kind === 'line' && !r.l.isHeading ? String(numbered.indexOf(r.l) + 1) : '', cls: () => 'code' },
     { prop: 'item', name: 'Scope item', size: ITEM_W, pin: 'start', edit: r => r.kind === 'line' && r.l.section === 'tradeitem' && !r.l.sumId,
-      value: r => r.kind === 'line' ? r.l.lineText : r.kind === 'sec' ? r.name : r.kind === 'tot' ? ({ base: 'Base bid', adj: 'Scope adjustments', total: 'Total' })[r.which] : (remLine ? 'Zones total' : 'Not in a zone'),
+      value: r => r.kind === 'line' ? r.l.lineText : r.kind === 'sec' ? r.name : r.kind === 'tot' ? ({ base: 'Base bid', adj: 'Scope adjustments', total: 'Total' })[r.which]
+        : r.kind === 'bhead' ? 'Procurement analysis' : r.kind === 'buy' ? BUY_LABEL[r.which] : (remLine ? 'Zones total' : 'Not in a zone'),
       tip: r => r.kind === 'line' ? [r.l.lineNote, r.l.section === 'baserequirement' ? 'Edit this text on the Base requirements page' : '', r.l.sumId ? 'Allowance line: change or remove it on the Allowances page' : ''].filter(Boolean).join(' · ') || undefined : undefined,
       cls: r => r.kind === 'line' ? `itm ind${Math.min(6, r.l.indent)}` : undefined,
       pad: r => r.kind === 'line' ? Math.min(6, r.l.indent) * 18 + (r.l.indent > 0 ? 14 : 0) + (r.l.section !== 'tradeitem' ? 18 : 0) + (r.l.sumId ? 64 : 0) + (r.l.skipInAdjustments ? 70 : 0) + (r.l.lineNote ? 16 : 0) + (isGap(r.l) ? 36 : 0) + (r.l.section === 'zone' ? 140 : 0) : 40,
@@ -251,6 +261,9 @@ export default function ScopeMatch({ project, version }: { project: ProjectDetai
           h('b', {}, r.name), h('span', { class: 'cnt' }, ` ${r.n}`), r.lock ? h('span', { class: 'lock', title: r.lock }, '🔒') : null,
           r.sec === 'tradeitem' && canEdit ? h('button', { class: 'gadd', onClick: () => setAsk({ title: 'Add rows', label: 'How many blank rows? (1–50)', initial: '10', number: true, save: v => { setAsk(null); const n = Math.max(1, Math.min(50, Math.round(toNum(v) ?? 1))); const last = [...lines.filter(l => l.section === 'tradeitem')].reverse()[0] ?? null; insertLine(last, false, n, 'after') } }) }, '+ Add rows') : null])
         if (r.kind === 'tot') return h('b', {}, ({ base: 'Base bid', adj: 'Scope adjustments', total: 'Total' })[r.which])
+        if (r.kind === 'bhead') return h('span', { class: 'gname', 'data-was': 'PROCUREMENT ANALYSIS', title: 'Anticipated buyout per bidder. The picked bid\'s savings feed the Bid board buyout columns and the Price roll-up.' },
+          [h('button', { class: `tgl ${collapsedBuy ? 'c' : ''}`, onClick: () => setCollapsedBuy(c => !c) }, '▾'), h('b', {}, 'Procurement analysis')])
+        if (r.kind === 'buy') return [h('span', { class: 'lk' }, r.which === 'sav' ? '$' : '='), h('span', { class: 'tx', title: r.which === 'sav' ? 'Type each bidder\'s anticipated buy savings' : r.which === 'pct' ? 'Savings ÷ bid total × 100 (you can type a % too)' : 'Bid total − savings' }, BUY_LABEL[r.which])]
         if (r.kind === 'zchk') return [h('b', {}, remLine ? 'Zones total' : 'Not in a zone'), h('small', { class: 'mut' }, remLine ? ' · matches the bid total' : ' · bid total minus the zones')]
         const l = r.l
         return [l.indent > 0 ? h('span', { class: 'indm' }, '↳') : null, l.section !== 'tradeitem' ? h('span', { class: 'lk' }, '🔒') : null,
@@ -261,17 +274,21 @@ export default function ScopeMatch({ project, version }: { project: ProjectDetai
       value: r => r.kind === 'line' && r.l.desired ? ({ included: 'Included', excluded: 'Excluded', price: 'Price', text: 'Text' })[r.l.desired] ?? '' : '',
       show: (r, h) => r.kind === 'line' && !r.l.isHeading ? (r.l.section === 'zone' ? h('span', { class: 'mut' }, r.l === remLine ? 'calculated' : '$ amount') : r.l.desired ? h('span', { class: `ch ${({ included: 'in', excluded: 'ex', price: 'pr', text: 'tx' })[r.l.desired]}` }, DES[r.l.desired]) : h('span', { class: 'mut' }, '–')) : '' },
     ...bids.map<GCol<SRow>>(b => ({ prop: 'b' + b.bidId, name: b.bidderName, size: LANE_W, head: laneHead(b), headCls: 'lanecol', pad: () => 24,
-      edit: r => r.kind === 'tot' ? r.which === 'base' : r.kind === 'line' && !r.l.isHeading && r.l !== remLine,
+      edit: r => r.kind === 'tot' ? r.which === 'base' : r.kind === 'buy' ? r.which !== 'contract' : r.kind === 'line' && !r.l.isHeading && r.l !== remLine,
       value: r => { if (r.kind === 'tot') return r.which === 'base' ? b.baseAmount : r.which === 'adj' ? b.scopeAdjustments : b.totalAmount
+        if (r.kind === 'buy') return buyValue(b, r.which); if (r.kind === 'bhead') return ''
         if (r.kind === 'zchk') return remLine ? b.totalAmount : remainder(b); if (r.kind !== 'line') return ''
         if (r.l === remLine) return remainder(b); return answerText(answers.get(akey(r.l.lineId, b.bidId))) },
-      cls: r => { const c = b.isCarried ? 'carcol' : ''; if (r.kind !== 'line') return c + (r.kind === 'tot' || r.kind === 'zchk' ? ' a-r' : '')
+      cls: r => { const c = b.isCarried ? 'carcol' : ''; if (r.kind !== 'line') return c + (r.kind === 'tot' || r.kind === 'zchk' || r.kind === 'buy' ? ' a-r' : '')
         const a = answers.get(akey(r.l.lineId, b.bidId)); const o = others.get(akey(r.l.lineId, b.bidId))
         return `${c} lc ${a?.cellColour ? 'cc-' + (a.cellColour === 'yellow' ? 'yel' : a.cellColour) : ''} ${o ? 'oth' : ''} ${cell?.l === r.l.lineId && cell?.b === b.bidId ? 'cur' : ''}` },
       tip: r => { if (r.kind !== 'line') return undefined; const a = answers.get(akey(r.l.lineId, b.bidId)); const o = others.get(akey(r.l.lineId, b.bidId))
         return [o ? `${o.personName} is ${o.activity}` : '', a?.note, a?.source && a.source !== 'manual' ? `from ${a.source}` : '', a?.changedByName ? `${a.changedByName} · ${date(a.changedAt?.slice(0, 10))}` : ''].filter(Boolean).join(' · ') || undefined },
       show: (r, h) => {
-        if (r.kind === 'sec') return ''
+        if (r.kind === 'sec' || r.kind === 'bhead') return ''
+        if (r.kind === 'buy') { const v = buyValue(b, r.which)
+          if (v == null) return h('span', { class: 'mut' }, r.which === 'sav' && canEdit ? 'type $' : '—')
+          return h('span', { class: `mn ${r.which === 'sav' && v > 0 ? 'good' : ''} ${r.which !== 'sav' ? 'calc' : ''}` }, r.which === 'pct' ? v.toFixed(2) + '%' : money(v)) }
         if (r.kind === 'tot') { const v = r.which === 'base' ? b.baseAmount : r.which === 'adj' ? b.scopeAdjustments : b.totalAmount
           return r.which === 'adj' ? h('span', { class: `mn ${b.scopeAdjustments > 0 ? 'warn' : ''}` }, v ? (v > 0 ? '+' : '') + money(v) : '$0') : v == null ? h('span', { class: 'mut' }, '—') : h('span', { class: `mn ${r.which === 'total' ? 'big' : ''}` }, money(v)) }
         if (r.kind === 'zchk') { const v = remLine ? b.totalAmount ?? null : remainder(b); return v == null ? h('span', { class: 'mut' }, '—') : h('span', { class: `mn ${!remLine && zoneSum(b) !== 0 && Math.abs(v) > 0.005 ? 'warn' : ''}` }, money(v)) }
@@ -293,6 +310,13 @@ export default function ScopeMatch({ project, version }: { project: ProjectDetai
           const ref = others.length ? others[Math.floor(others.length / 2)] : t.budgetValue ?? null
           if (ref && (n > ref * 5 || n < ref / 5)) odd = `Base bid saved, but check it: ${money(n)} is ${n > ref ? Math.round(n / ref) + '× more than' : Math.round(ref / n) + '× less than'} ${others.length ? 'the other bids' : 'the budget'} (${money(ref)})` }
         const x = await run(() => api.patch<TradeReply>(`/bids/${b.bidId}`, { ...(n == null ? { clearBase: true } : { baseAmount: n }), rowRev: b.rowRev }), odd ? undefined : 'Base bid saved'); if (x) { if (odd) toast(odd, 'alert'); setData(d => ({ ...d, trade: x.trade })); syncBoard(x.trade) } continue }
+      if (r.kind === 'buy' && c.prop.startsWith('b')) { const b = bids.find(x => 'b' + x.bidId === c.prop); if (!b || r.which === 'contract') continue
+        const n = pasteNum(c.value)
+        if (c.value.trim() && n == null) { toast(`"${c.value}" is not ${r.which === 'pct' ? 'a percentage' : 'an amount'}`, 'alert'); continue }
+        if (r.which === 'pct' && n != null && !(b.totalAmount && b.totalAmount > 0)) { toast(`${b.bidderName} has no bid total yet — type the savings in dollars`, 'alert'); continue }
+        const savings = n == null ? null : r.which === 'pct' ? Math.round(b.totalAmount! * n) / 100 : Math.round(n * 100) / 100
+        const x = await run(() => api.patch<TradeReply>(`/bids/${b.bidId}`, { ...(savings == null ? { clearBuyout: true } : { buyoutSavings: savings }), rowRev: b.rowRev }), 'Buy savings saved')
+        if (x) { setData(d => ({ ...d, trade: x.trade })); syncBoard(x.trade); qc.invalidateQueries({ queryKey: vkey('price-roll-up', vid) }) } continue }
       if (r.kind !== 'line') continue
       if (c.prop === 'item') { if (c.value.trim() !== r.l.lineText) lineSave(r.l, { lineText: c.value.trim() || ' ' }); continue }
       if (c.prop === 'desired') { const d = ['included', 'excluded', 'price', 'text'].find(k => k === c.value.trim().toLowerCase().replace(/^[✓✕$]\s*/, ''))
@@ -327,7 +351,7 @@ export default function ScopeMatch({ project, version }: { project: ProjectDetai
         onCellClick={(r, p) => { if (r.kind !== 'line') return; setSel(r.l.lineId); const b = p.startsWith('b') ? bids.find(x => 'b' + x.bidId === p) : undefined
           if (b && !r.l.isHeading) { setCell({ l: r.l.lineId, b: b.bidId }); focus('answer', akey(r.l.lineId, b.bidId), 'editing') } }}
         onRowMove={(r, to) => { if (r.kind === 'line' && to?.kind === 'line') moveLine(r.l, to.l) }} focusKey={sel != null ? 'l' + sel : null}
-        rowCls={r => r.kind === 'sec' ? `grp sec-${r.sec}` : r.kind === 'zchk' ? 'zchk' : r.kind === 'tot' ? `tot3 ${r.which}` : rowClsOf(r.l)} height="calc(100vh - 330px)" />
+        rowCls={r => r.kind === 'sec' ? `grp sec-${r.sec}` : r.kind === 'zchk' ? 'zchk' : r.kind === 'tot' ? `tot3 ${r.which}` : r.kind === 'bhead' ? 'grp sec-buy' : r.kind === 'buy' ? `buyrow ${r.which}` : rowClsOf(r.l)} height="calc(100vh - 330px)" />
       </div>
     {bidOpen != null && allBids.some(x => x.bidId === bidOpen) && <BidDrawer t={t} b={allBids.find(x => x.bidId === bidOpen)!} canEdit={canEdit} onClose={() => setBidOpen(null)}
       onPick={(_, b) => pick(b)} onReply={r => { if (r) { setData(d => ({ ...d, trade: r.trade })); syncBoard(r.trade); qc.invalidateQueries({ queryKey: vkey('price-roll-up', vid) }) } }} />}

@@ -16,7 +16,7 @@ build-up respond immediately, so that I can tune pricing without leaving the pag
       and `canEdit` is true (`project.access !== 'viewer' && version.status !== 'locked'`); otherwise the rate shows
       as read-only text (plain percentage, or " by zone" for reserve codes, or an "off" tag if the line is switched off).
 - [ ] As soon as the user types a value, the page recomputes every line's amount locally via `calcSummary` (the
-      shared `@gridline/calc` package) using the draft rate (with `fixedAmount` cleared), and the header caption
+      shared `@preconicai/calc` package) using the draft rate (with `fixedAmount` cleared), and the header caption
       changes to "… recalculating…" until the save round-trip completes.
 - [ ] Saving sends `PUT /versions/{versionId}/markups` with body `[{ code, ratePct, clearFixed: true }]` — i.e. a
       fixed-amount override on that code is cleared as soon as the user edits the percentage rate here.

@@ -1,6 +1,6 @@
 -- (transaction is opened by the Migrator; no BEGIN here)
 SET client_min_messages = warning;
-SET search_path = gridline, public;
+SET search_path = preconicai, public;
 
 INSERT INTO CompanyProfile (DisplayName, LegalName, HelpEmail) VALUES
 ('Northshore Builders', 'Northshore Builders LLC', 'help@northshore.example');

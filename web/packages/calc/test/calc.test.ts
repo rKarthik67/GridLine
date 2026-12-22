@@ -12,6 +12,9 @@ describe('trade rules (shared with the API)', () => {
       expect(o.budgetDelta).toBe(v.out.budgetDelta)
       expect(o.usesPlug).toBe(v.out.usesPlug)
       expect(o.zoneAmounts).toEqual(v.out.zoneAmounts)
+      expect(o.buyoutSavings).toBe(v.out.buyoutSavings)
+      expect(o.buyoutPct).toBe(v.out.buyoutPct)
+      expect(o.anticipatedValue).toBe(v.out.anticipatedValue)
     })
   }
 })

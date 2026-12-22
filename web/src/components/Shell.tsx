@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query'
-import { NavLink, useNavigate, useParams } from 'react-router'
+import { NavLink, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../app/auth'
 import { useConfig } from '../app/config'
 import { api } from '../api/client'
@@ -9,6 +9,8 @@ import { cap } from '../app/format'
 import { Icon } from './Icon'
 import { Presence } from './Presence'
 import { debugEnabled, setDebug } from '../api/debug'
+import { AskPanel } from './AskPanel'
+import type { ChatContext } from '../ai/client'
 
 export { PROJECT_PAGES } from '../app/pages'
 import { PAGE_GROUPS, PROJECT_PAGES, pageOn } from '../app/pages'
@@ -23,27 +25,47 @@ export const ADMIN_PAGES = [
   { key: 'audit', label: 'Audit trail', icon: 'clock' },
 ] as const
 export type AdminKey = typeof ADMIN_PAGES[number]['key']
-type ShellProject = { no: string; name: string; versionNo: number; stage: string; versions?: { versionId: number; versionNo: number }[] }
+type ShellProject = { projectId?: number; no: string; name: string; versionNo: number; stage: string; versions?: { versionId: number; versionNo: number }[] }
 
 export function Shell({ title, crumbs, children, project }: { title: string; crumbs?: ReactNode; children: ReactNode; project?: ShellProject }) {
-  const nav = useNavigate(); const { me, isAdmin } = useAuth(); const feats = useFeatures().data
-  const [collapsed, setCollapsed] = useState(() => { try { return localStorage.getItem('gridline.side') === 'collapsed' } catch { return false } })
-  const [mobileOpen, setMobileOpen] = useState(false); const [palette, setPalette] = useState(false)
-  const { versionNo } = useParams()
-  useEffect(() => { document.title = `${title}${project ? ' · ' + project.name : ''} · Gridline` }, [title, project])
-  useEffect(() => { try { localStorage.setItem('gridline.side', collapsed ? 'collapsed' : 'open') } catch { /* private mode */ } }, [collapsed])
+  const nav = useNavigate(); const { me, isAdmin, can } = useAuth(); const feats = useFeatures().data
+  const [collapsed, setCollapsed] = useState(() => { try { return localStorage.getItem('preconicai.side') === 'collapsed' } catch { return false } })
+  const [mobileOpen, setMobileOpen] = useState(false); const [palette, setPalette] = useState(false); const [askOpen, setAskOpenRaw] = useState(() => { try { return sessionStorage.getItem('preconicai.ask') === 'open' } catch { return false } })
+  const { versionNo, page } = useParams(); const [sp] = useSearchParams()
+  useEffect(() => { document.title = `${title}${project ? ' · ' + project.name : ''} · PreconicAI` }, [title, project])
+  useEffect(() => { try { localStorage.setItem('preconicai.side', collapsed ? 'collapsed' : 'open') } catch { /* private mode */ } }, [collapsed])
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalette(p => !p) } }
     addEventListener('keydown', k); return () => removeEventListener('keydown', k)
   }, [])
+  // Ask Preconic: hidden entirely (not just disabled) unless the feature flag, the capability and
+  // the company's own AI opt-in are all on.
+  const aiAvailable = !!feats?.ai && !!me?.company.aiEnabled && can('ai.use')
+  // Remember whether the panel is open, so it stays open when moving between pages/projects.
+  const setAskOpen = (v: boolean | ((o: boolean) => boolean)) => setAskOpenRaw(o => { const n = typeof v === 'function' ? v(o) : v; try { sessionStorage.setItem('preconicai.ask', n ? 'open' : '') } catch { /* private mode */ } return n })
+  useEffect(() => {
+    if (!aiAvailable) return
+    const k = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key === '/') { e.preventDefault(); setAskOpen(o => !o) } }
+    addEventListener('keydown', k); return () => removeEventListener('keydown', k)
+  }, [aiAvailable])
   const base = project ? `/p/${encodeURIComponent(project.no)}/v/${versionNo ?? project.versionNo}` : ''
   const trialDays = me?.company?.plan === 'trial' && me.company.trialEndsOn ? Math.ceil((Date.parse(me.company.trialEndsOn) - Date.now()) / 864e5) : null
   const closeMobile = () => setMobileOpen(false)
+  // What the assistant should treat as "this project": ids + version number (for links); the AI
+  // service looks the project up again through the API as the user before using any of it.
+  const openVersionNo = Number(versionNo ?? project?.versionNo)
+  const askContext: ChatContext | undefined = project?.projectId ? {
+    projectId: project.projectId,
+    versionId: project.versions?.find(v => v.versionNo === openVersionNo)?.versionId,
+    versionNo: Number.isFinite(openVersionNo) ? openVersionNo : undefined,
+    page, tradeId: sp.get('trade') ? Number(sp.get('trade')) : undefined,
+  } : undefined
+  const askProject = project?.projectId ? { projectId: project.projectId, no: project.no, name: project.name, versionNo: openVersionNo } : undefined
   return (
     <div className={`app ${collapsed ? 'collapsed' : ''} ${mobileOpen ? 'mopen' : ''}`}>
       {mobileOpen && <div className="mscrim" onClick={closeMobile} />}
       <aside className="side" aria-label="Main navigation">
-        <div className="brand" title={me?.company?.name}><span className="mark">G</span><span style={{ minWidth: 0 }}><b>Gridline<i>.</i></b>{me?.company?.name && <span className="brand-co">{me.company.name}</span>}</span>
+        <div className="brand" title={me?.company?.name}><span className="mark">P</span><span style={{ minWidth: 0 }}><b>Preconic<i>AI</i></b>{me?.company?.name && <span className="brand-co">{me.company.name}</span>}</span>
           <button className="tbtn mclose" onClick={closeMobile} aria-label="Close menu"><Icon name="x" /></button></div>
         {project && (
           <button className="pswitch" onClick={() => { closeMobile(); setPalette(true) }} title="Switch project (Ctrl+K)">
@@ -76,12 +98,14 @@ export function Shell({ title, crumbs, children, project }: { title: string; cru
           <button className="search" onClick={() => setPalette(true)} title="Jump to a project or page (Ctrl+K)"><Icon name="search" size="s" /><span>Jump to a project or page…</span><kbd>Ctrl K</kbd></button>
           {trialDays != null && <button className={`env trial ${trialDays <= 5 ? 'soon' : ''}`} onClick={() => nav('/admin/company')} title="Your trial plan">{trialDays > 0 ? `Trial · ${trialDays} day${trialDays === 1 ? '' : 's'} left` : 'Trial ended'}</button>}
           <Presence project={project ? { no: project.no, versions: project.versions ?? [], versionId: project.versions?.find(v => v.versionNo === Number(versionNo ?? project.versionNo))?.versionId } : undefined} />
+          {aiAvailable && <button className="btn g" title="Ask Preconic (Ctrl+/)" onClick={() => setAskOpen(o => !o)}><Icon name="chat" size="s" />Ask Preconic</button>}
           <button className="tbtn desk-only" title="Open this page in a new tab" onClick={() => window.open(location.href, '_blank', 'noopener')}><Icon name="expand" /></button>
           <ProfileMenu />
         </header>
         <main className="view"><div className="page">{children}</div></main>
       </div>
       {palette && <Palette project={project} onClose={() => setPalette(false)} />}
+      {askOpen && aiAvailable && <AskPanel onClose={() => setAskOpen(false)} context={askContext} project={askProject} />}
     </div>
   )
 }
@@ -138,10 +162,10 @@ function ProfileMenu() {
       {isAdmin && <button role="menuitem" onClick={() => { setOpen(false); nav('/admin/company') }}><Icon name="gear" size="s" />Company administration</button>}
       <button role="menuitem" onClick={() => window.open(location.href, '_blank', 'noopener')}><Icon name="expand" size="s" />Open this page in a new tab</button>
       <hr />
-      {support ? <a role="menuitem" href={`mailto:${support}?subject=${encodeURIComponent('Gridline help · ' + (me?.company?.name ?? ''))}`}><Icon name="help" size="s" />Help &amp; support</a>
+      {support ? <a role="menuitem" href={`mailto:${support}?subject=${encodeURIComponent('PreconicAI help · ' + (me?.company?.name ?? ''))}`}><Icon name="help" size="s" />Help &amp; support</a>
         : <button role="menuitem" onClick={() => { setOpen(false); nav('/admin/company') }}><Icon name="help" size="s" />Help &amp; support</button>}
       <button role="menuitem" onClick={() => { const v = !dbg; setDebug(v); setDbg(v) }}><Icon name="flask" size="s" />Debug logging in console: {dbg ? 'on' : 'off'}</button>
-      {cfg.data?.version && <div className="pm-ver">Gridline {cfg.data.version}</div>}
+      {cfg.data?.version && <div className="pm-ver">PreconicAI {cfg.data.version}</div>}
       <hr />
       <button role="menuitem" className="danger" onClick={() => { setOpen(false); signOut().then(() => nav('/signin')) }}><Icon name="logout" size="s" />Sign out</button>
     </div>}

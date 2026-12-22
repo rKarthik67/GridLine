@@ -1,7 +1,7 @@
 -- Gridline v2 · migration 015 · trade package PDF attachments, like the original's Files → "Include in PDF"
 -- A trade's PDF files can be appended to the Trade Package PDF in the order the team sets.
 -- Safe to run more than once.
-SET search_path = gridline, public;
+SET search_path = preconicai, public;
 
 ALTER TABLE Document
   ADD COLUMN IF NOT EXISTS ForExport boolean NOT NULL DEFAULT false,   -- append to the Trade Package PDF

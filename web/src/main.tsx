@@ -13,7 +13,7 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={qc}>
       <BrowserRouter>
-        <ErrorBoundary where="Gridline"><AuthProvider><ToastProvider><App /></ToastProvider></AuthProvider></ErrorBoundary>
+        <ErrorBoundary where="PreconicAI"><AuthProvider><ToastProvider><App /></ToastProvider></AuthProvider></ErrorBoundary>
       </BrowserRouter>
     </QueryClientProvider>
   </StrictMode>,

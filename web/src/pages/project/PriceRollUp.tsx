@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { calcSummary } from '@gridline/calc'
+import { calcSummary } from '@preconicai/calc'
 import { api } from '../../api/client'
 import type { BidBoardData, ProjectDetail, RollUpData, SummaryLineDto, Version } from '../../api/types'
 import { PageHead } from '../../components/Shell'
@@ -70,7 +70,15 @@ export default function PriceRollUp({ project, version }: { project: ProjectDeta
     <div className="card" style={{ marginBottom: 14 }}><div className="build">
       {([['Trades', tt], ['Project overheads', gr], ['Indirects', indirects], ['Insurance & fee', insFee]] as [string, number][]).map(([k, v], i) =>
         <div key={k} className={`s ${i ? 'add' : ''}`}><span className="k">{k}</span><span className="v">{money(v)}</span><span className="muted num" style={{ fontSize: 11 }}>{CT ? pct(v / CT * 100) : '–'}</span></div>)}
-      <div className="s fin"><span className="k">Contract total</span><span className="v">{money(CT)}</span><span className="num" style={{ fontSize: 11 }}>{area ? `$${(CT / area).toFixed(2)}/SF` : ''}</span></div></div></div>
+      <div className="s fin"><span className="k">Contract total</span><span className="v">{money(CT)}</span><span className="num" style={{ fontSize: 11 }}>{area ? `$${(CT / area).toFixed(2)}/SF` : ''}</span></div></div>
+      {/* Potential buyout savings (was: HPM Summary "Potential Buyout Savings"): the picked bids' anticipated buy savings —
+          shown for information, the contract total is not reduced (as in HPM). */}
+      <div className="buyline" data-was="Potential Buyout Savings">
+        <span><Icon name="trend" size="s" /><b>Potential buyout savings</b> <span className="num">{money(data.buyout?.savings ?? 0)}</span>
+          <span className="muted"> · {tt ? pct((data.buyout?.savings ?? 0) / tt * 100, 2) : '–'} of trades · {data.buyout?.trades ?? 0} trade{(data.buyout?.trades ?? 0) === 1 ? '' : 's'}</span></span>
+        <span><b>Anticipated trades total</b> <span className="num">{money(tt - (data.buyout?.savings ?? 0))}</span></span>
+        <span className="muted">From Procurement analysis in Scope match (or Buyout % on the Bid board). Not taken off the contract total.</span>
+      </div></div>
     <div className="card"><div className="tb"><span className="muted" style={{ fontWeight: 800, fontSize: 11, letterSpacing: '.08em', textTransform: 'uppercase' }}>Zones</span>
       <Seg<'total' | 'sf'> value={cols} onChange={setCols} items={[['total', 'Total'], ['sf', '+ $/SF']]} /><Seg value={heat ? 'h' : 'p'} onChange={v => setHeat(v === 'h')} items={[['h', 'Heat map'], ['p', 'Plain']]} />
       <Seg<'y' | 'div' | 'n'> value={showTrades} onChange={setShowTrades} items={[['y', 'With trades'], ['div', 'By CSI division'], ['n', 'Build-up only']]} />

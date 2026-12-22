@@ -1,4 +1,4 @@
-# Gridline: first-release build plan
+# PreconicAI: first-release build plan
 
 **Rule for every item below:** it is only "done" when it works end to end. That means it saves to PostgreSQL, the other people on the project see the change, and the automated test for it passes.
 
@@ -6,10 +6,10 @@
 
 | Layer | Choice |
 |---|---|
-| Database | PostgreSQL 17. One schema, `gridline`, with no underscores in names. Migrations live in `db/migrations`. |
+| Database | PostgreSQL 17. One schema, `preconicai`, with no underscores in names. Migrations live in `db/migrations`. |
 | API | .NET 10 minimal API, Npgsql + Dapper, SignalR (live updates and presence), ClosedXML (Excel), QuestPDF (PDF), a background job queue, and xUnit + Testcontainers for tests. |
 | Web | React 19 + TypeScript + Vite, AG Grid Community, TanStack Query and Router, plus our own design tokens (Orchid & Tangerine) and Playwright end-to-end tests. |
-| Calculation | `@gridline/calc` in TypeScript, used by the browser for instant results. The API has the same rules in C#. Both must pass one shared JSON test set. |
+| Calculation | `@preconicai/calc` in TypeScript, used by the browser for instant results. The API has the same rules in C#. Both must pass one shared JSON test set. |
 
 ## Pages and what must work
 
@@ -26,7 +26,7 @@
 
 ### 3. New project
 - **Start blank:** a form that creates the project, Version 1 and its zones.
-- **Import from Excel (Gridline-Project-Import-Template.xlsx):** upload or drop the workbook, check every row (errors block the import), preview and match, then create.
+- **Import from Excel (PreconicAI-Project-Import-Template.xlsx):** upload or drop the workbook, check every row (errors block the import), preview and match, then create.
   - The project, version, zones, trades, bids, team and base requirements are written in one transaction.
   - It handles large files: tested up to 284k rows.
 - **Copy an existing project:** creates a new project from a chosen version.
@@ -145,7 +145,7 @@ Alternates, value engineering, unit prices, allowances, field office support, ri
 
 ## How a change flows
 
-1. **Browser:** applies the change, recalculates with `@gridline/calc` and shows the new number at once.
+1. **Browser:** applies the change, recalculates with `@preconicai/calc` and shows the new number at once.
 2. **API:** in one transaction it saves the input, recalculates only the affected trade and the roll-up, and stores the results. It then logs a `CalcRun` (match yes/no) and an `ActivityEvent`.
 3. **Other tabs and users:** SignalR sends `changed` to everyone on the project, and their screens refresh that part.
 

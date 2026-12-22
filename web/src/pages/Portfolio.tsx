@@ -20,8 +20,8 @@ const short = (n: number) => n >= 1e9 ? `$${(n / 1e9).toFixed(2)}B` : n >= 1e6 ?
 
 export default function Portfolio({ startNew }: { startNew?: boolean }) {
   const nav = useNavigate(); const toast = useToast(); const { me, isAdmin } = useAuth()
-  const [stage, setStage] = useState<Stage | 'all'>('all'); const [q, setQ] = useState(''); const [mine, setMine] = useState(() => { try { return localStorage.getItem('gridline.portfolio.mine') === '1' } catch { return false } })
-  useEffect(() => { try { localStorage.setItem('gridline.portfolio.mine', mine ? '1' : '0') } catch { /* private mode */ } }, [mine])
+  const [stage, setStage] = useState<Stage | 'all'>('all'); const [q, setQ] = useState(''); const [mine, setMine] = useState(() => { try { return localStorage.getItem('preconicai.portfolio.mine') === '1' } catch { return false } })
+  useEffect(() => { try { localStorage.setItem('preconicai.portfolio.mine', mine ? '1' : '0') } catch { /* private mode */ } }, [mine])
   const { data, isLoading, error, refetch } = useQuery({ queryKey: ['projects'], queryFn: () => api.get<ProjectRow[]>('/projects') })
   const isMine = (p: ProjectRow) => p.estimatorId === me?.userId || p.isMember || p.isFavourite
   const rows = useMemo(() => (data ?? []).filter(p => (stage === 'all' || p.stage === stage) && (!mine || isMine(p)) &&
@@ -60,7 +60,7 @@ export default function Portfolio({ startNew }: { startNew?: boolean }) {
           <div className="seg"><button aria-pressed={!mine} onClick={() => setMine(false)}>All projects</button><button aria-pressed={mine} onClick={() => setMine(true)} title="Projects you estimate, are a member of, or starred">Mine</button></div>
           <span className="sp" /><span className="muted" style={{ fontSize: 12 }}>{rows.length} of {all.length} · {short(rows.reduce((s, p) => s + value(p), 0))}</span></div>
         {isLoading ? <div className="empty">Loading projects…</div> : error ? <div className="empty">Couldn't load projects: {(error as Error).message}</div> :
-        !all.length ? <div className="empty"><Icon name="build" size="l" /><h3>Welcome to Gridline{me?.company?.name ? `, ${me.company.name}` : ''}</h3><p>Three steps and your first bid board is live.</p>
+        !all.length ? <div className="empty"><Icon name="build" size="l" /><h3>Welcome to PreconicAI{me?.company?.name ? `, ${me.company.name}` : ''}</h3><p>Three steps and your first bid board is live.</p>
           <div className="gs">
             <div className="gs-step"><i>1</i><b>Invite your team</b><p>Estimators, precon managers and viewers get an email link and choose a password.</p>{isAdmin ? <button className="btn sm" onClick={() => nav('/admin/people')}><Icon name="send" size="s" />Invite people</button> : <small className="muted">Ask an administrator.</small>}</div>
             <div className="gs-step"><i>2</i><b>Start a project</b><p>Import the Excel template with trades, bidders, zones and crew, or start blank and add trades one by one.</p><button className="btn sm p" onClick={() => nav('/projects/new')}><Icon name="plus" size="s" />Start a project</button></div>

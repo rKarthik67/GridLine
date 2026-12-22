@@ -1,5 +1,5 @@
 -- Gridline v2 · migration 003 · indexes the API's lookups and the bulk import rely on
-SET search_path = gridline, public;
+SET search_path = preconicai, public;
 CREATE INDEX IF NOT EXISTS IxScopeLineTradeAll   ON ScopeLine (TradeId, Section);
 CREATE INDEX IF NOT EXISTS IxPartnerPersonPartner ON PartnerPerson (PartnerId);
 CREATE INDEX IF NOT EXISTS IxRequirementLineSet  ON RequirementLine (RequirementSetId, SortKey);

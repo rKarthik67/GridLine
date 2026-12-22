@@ -47,7 +47,7 @@ export default function ProjectLayout() {
   const Page = PAGES[page]; const meta = PROJECT_PAGES.find(p => p.key === page)
   if (!Page || !meta) return <Navigate to={`/p/${encodeURIComponent(projectNo)}/v/${version.versionNo}/bid-board`} replace />
   return (
-    <Shell title={meta.label} project={{ no: project.projectNo, name: project.projectName, versionNo: version.versionNo, stage: cap(project.stage), versions: project.versions }}
+    <Shell title={meta.label} project={{ projectId: project.projectId, no: project.projectNo, name: project.projectName, versionNo: version.versionNo, stage: cap(project.stage), versions: project.versions }}
       crumbs={<><span>{project.projectName}</span><span>›</span><b>{meta.label}</b></>}>
       <ErrorBoundary key={page} where={meta.label}><Suspense fallback={<div className="empty">Loading…</div>}><Page key={page} project={project} version={version} pageKey={page} /></Suspense></ErrorBoundary>
     </Shell>

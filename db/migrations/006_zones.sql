@@ -4,7 +4,7 @@
 --  * "Exclude SF from project total" per zone, and "Zones equal total project area" per version
 --  * reserve % per zone (was: project / design / escalation contingency per breakout area)
 --  * the version's primary unit of area / quantity and total units (sum of zones using the primary unit)
-SET search_path = gridline, public;
+SET search_path = preconicai, public;
 
 ALTER TABLE Zone
   ADD COLUMN IF NOT EXISTS AreaUnit             text NOT NULL DEFAULT 'SF',

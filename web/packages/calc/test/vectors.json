@@ -105,19 +105,28 @@
       "bidId": 11,
       "scopeAdjustments": 0,
       "totalAmount": 8740000,
-      "rank": 1
+      "rank": 1,
+      "buyoutSavings": null,
+      "buyoutPct": 0,
+      "anticipatedAmount": 8740000
      },
      {
       "bidId": 12,
       "scopeAdjustments": 249000,
       "totalAmount": 9369000,
-      "rank": 2
+      "rank": 2,
+      "buyoutSavings": null,
+      "buyoutPct": 0,
+      "anticipatedAmount": 9369000
      },
      {
       "bidId": 13,
       "scopeAdjustments": 240000,
       "totalAmount": 9550000,
-      "rank": 3
+      "rank": 3,
+      "buyoutSavings": null,
+      "buyoutPct": 0,
+      "anticipatedAmount": 9550000
      }
     ],
     "lowestValue": 8740000,
@@ -126,7 +135,10 @@
     "usesPlug": false,
     "zoneAmounts": {
      "CS": 8880000
-    }
+    },
+    "buyoutSavings": 0,
+    "buyoutPct": 0,
+    "anticipatedValue": 8880000
    }
   },
   {
@@ -168,19 +180,28 @@
       "bidId": 21,
       "scopeAdjustments": 0,
       "totalAmount": 3460000,
-      "rank": 1
+      "rank": 1,
+      "buyoutSavings": null,
+      "buyoutPct": 0,
+      "anticipatedAmount": 3460000
      },
      {
       "bidId": 22,
       "scopeAdjustments": 0,
       "totalAmount": 3000000,
-      "rank": null
+      "rank": null,
+      "buyoutSavings": null,
+      "buyoutPct": 0,
+      "anticipatedAmount": 3000000
      },
      {
       "bidId": 23,
       "scopeAdjustments": 0,
       "totalAmount": null,
-      "rank": null
+      "rank": null,
+      "buyoutSavings": null,
+      "buyoutPct": null,
+      "anticipatedAmount": null
      }
     ],
     "lowestValue": 3460000,
@@ -189,7 +210,235 @@
     "usesPlug": true,
     "zoneAmounts": {
      "SW": 3500000
-    }
+    },
+    "buyoutSavings": 0,
+    "buyoutPct": 0,
+    "anticipatedValue": 3500000
+   }
+  },
+  {
+   "in": {
+    "tradeId": 3,
+    "adjustment": 0,
+    "plugAmount": 95000,
+    "budgetValue": 100000,
+    "bids": [
+     {
+      "bidId": 31,
+      "isPosted": true,
+      "isCarried": true,
+      "state": "posted",
+      "baseAmount": 100000,
+      "buyoutSavings": 8000
+     },
+     {
+      "bidId": 32,
+      "isPosted": true,
+      "isCarried": false,
+      "state": "posted",
+      "baseAmount": 98000
+     }
+    ]
+   },
+   "out": {
+    "bids": [
+     {
+      "bidId": 31,
+      "scopeAdjustments": 0,
+      "totalAmount": 100000,
+      "rank": 2,
+      "buyoutSavings": 8000,
+      "buyoutPct": 8,
+      "anticipatedAmount": 92000
+     },
+     {
+      "bidId": 32,
+      "scopeAdjustments": 0,
+      "totalAmount": 98000,
+      "rank": 1,
+      "buyoutSavings": null,
+      "buyoutPct": 0,
+      "anticipatedAmount": 98000
+     }
+    ],
+    "lowestValue": 98000,
+    "carriedValue": 95000,
+    "budgetDelta": -5000,
+    "usesPlug": true,
+    "zoneAmounts": {},
+    "buyoutSavings": 3000,
+    "buyoutPct": 3.16,
+    "anticipatedValue": 92000
+   }
+  },
+  {
+   "in": {
+    "tradeId": 4,
+    "adjustment": 0,
+    "plugAmount": null,
+    "budgetValue": 100000,
+    "bids": [
+     {
+      "bidId": 41,
+      "isPosted": true,
+      "isCarried": true,
+      "state": "posted",
+      "baseAmount": 312900,
+      "buyoutSavings": 17900
+     },
+     {
+      "bidId": 42,
+      "isPosted": true,
+      "isCarried": false,
+      "state": "posted",
+      "baseAmount": 320000,
+      "buyoutSavings": 1000
+     }
+    ]
+   },
+   "out": {
+    "bids": [
+     {
+      "bidId": 41,
+      "scopeAdjustments": 0,
+      "totalAmount": 312900,
+      "rank": 1,
+      "buyoutSavings": 17900,
+      "buyoutPct": 5.72,
+      "anticipatedAmount": 295000
+     },
+     {
+      "bidId": 42,
+      "scopeAdjustments": 0,
+      "totalAmount": 320000,
+      "rank": 2,
+      "buyoutSavings": 1000,
+      "buyoutPct": 0.31,
+      "anticipatedAmount": 319000
+     }
+    ],
+    "lowestValue": 312900,
+    "carriedValue": 312900,
+    "budgetDelta": 212900,
+    "usesPlug": false,
+    "zoneAmounts": {},
+    "buyoutSavings": 17900,
+    "buyoutPct": 5.72,
+    "anticipatedValue": 295000
+   }
+  },
+  {
+   "in": {
+    "tradeId": 5,
+    "adjustment": 0,
+    "plugAmount": 250000,
+    "budgetValue": 100000,
+    "bids": []
+   },
+   "out": {
+    "bids": [],
+    "lowestValue": 250000,
+    "carriedValue": 250000,
+    "budgetDelta": 150000,
+    "usesPlug": true,
+    "zoneAmounts": {},
+    "buyoutSavings": 0,
+    "buyoutPct": 0,
+    "anticipatedValue": 250000
+   }
+  },
+  {
+   "in": {
+    "tradeId": 6,
+    "adjustment": 0,
+    "plugAmount": null,
+    "budgetValue": 100000,
+    "bids": [
+     {
+      "bidId": 61,
+      "isPosted": true,
+      "isCarried": false,
+      "state": "posted",
+      "baseAmount": 50000,
+      "buyoutSavings": 2000
+     },
+     {
+      "bidId": 62,
+      "isPosted": true,
+      "isCarried": false,
+      "state": "posted",
+      "baseAmount": 52000
+     }
+    ]
+   },
+   "out": {
+    "bids": [
+     {
+      "bidId": 61,
+      "scopeAdjustments": 0,
+      "totalAmount": 50000,
+      "rank": 1,
+      "buyoutSavings": 2000,
+      "buyoutPct": 4,
+      "anticipatedAmount": 48000
+     },
+     {
+      "bidId": 62,
+      "scopeAdjustments": 0,
+      "totalAmount": 52000,
+      "rank": 2,
+      "buyoutSavings": null,
+      "buyoutPct": 0,
+      "anticipatedAmount": 52000
+     }
+    ],
+    "lowestValue": 50000,
+    "carriedValue": null,
+    "budgetDelta": null,
+    "usesPlug": false,
+    "zoneAmounts": {},
+    "buyoutSavings": null,
+    "buyoutPct": null,
+    "anticipatedValue": null
+   }
+  },
+  {
+   "in": {
+    "tradeId": 7,
+    "adjustment": 1500,
+    "plugAmount": null,
+    "budgetValue": 100000,
+    "bids": [
+     {
+      "bidId": 71,
+      "isPosted": true,
+      "isCarried": true,
+      "state": "posted",
+      "baseAmount": 40000,
+      "buyoutSavings": 4000
+     }
+    ]
+   },
+   "out": {
+    "bids": [
+     {
+      "bidId": 71,
+      "scopeAdjustments": 0,
+      "totalAmount": 40000,
+      "rank": 1,
+      "buyoutSavings": 4000,
+      "buyoutPct": 10,
+      "anticipatedAmount": 36000
+     }
+    ],
+    "lowestValue": 40000,
+    "carriedValue": 41500,
+    "budgetDelta": -58500,
+    "usesPlug": false,
+    "zoneAmounts": {},
+    "buyoutSavings": 5500,
+    "buyoutPct": 13.25,
+    "anticipatedValue": 36000
    }
   }
  ],

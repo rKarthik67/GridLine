@@ -24,4 +24,4 @@ As an estimator, I want the per-unit rates the client may call on, priced by the
 Original: BidUnitPrices.js, AddUnitPriceModal.js.
 
 ### Notes / edge cases
-- The original stores no unit-price status; Gridline derives Proposed/Selected from the selection.
+- The original stores no unit-price status; PreconicAI derives Proposed/Selected from the selection.

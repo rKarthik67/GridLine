@@ -5,7 +5,7 @@ Bid board — Export bid board to Excel or PDF
 The page header's export menu offers two downloads: "Bid board (Excel)" — a spreadsheet of every trade with its full bid lane-by-lane breakdown — and "Bid quotes (PDF)" — a printable, one-card-per-trade summary of all bids for sharing or filing.
 
 ### User story
-As an estimator, I want to export the current bid board as an Excel workbook or a PDF of bid quotes so that I can share it outside Gridline or keep a point-in-time record.
+As an estimator, I want to export the current bid board as an Excel workbook or a PDF of bid quotes so that I can share it outside PreconicAI or keep a point-in-time record.
 
 ### Acceptance criteria
 - [ ] The export menu offers exactly "Bid board (Excel)" and "Bid quotes (PDF)", each a direct link with the current `versionId`.

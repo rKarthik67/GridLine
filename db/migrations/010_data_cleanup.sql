@@ -1,7 +1,7 @@
 -- Gridline v2 · migration 010 · data clean-up after the first hosted release
 --  * text that was double-encoded on the way through a Windows console in an earlier backup ("Â·" for "·")
 --  * every company gets a sign-in handle and brand colours (already true for fresh databases)
-SET search_path = gridline, public;
+SET search_path = preconicai, public;
 
 CREATE OR REPLACE FUNCTION FixMojibake(t text) RETURNS text LANGUAGE sql IMMUTABLE AS $$
   SELECT replace(replace(replace(replace(t, E'Â·', E'·'), E'â\u0080\u0093', E'–'), E'â\u0080\u0094', E'—'), E'Â ', ' ')

@@ -14,7 +14,7 @@ As a project manager, I want to type hours per week or per month, so that I can 
 - [ ] Right-click on a row offers the same menu as Team members except Set per diem.
 
 ### Technical spec
-**Frontend:** `CrewPlan.tsx` (`tab === 'loader'`, `period` stored in `localStorage` key `gridline.crew.period`). Week edit → `api.put(`/crew/${id}/hours`, { cells: [{ weekId, hours }] })`; month edit → `api.put(`/crew/${id}/month-hours`, { monthNo, hours })`. Phase classes are `ph-build` / `ph-closeout` (not `build`, which is a global layout class).
+**Frontend:** `CrewPlan.tsx` (`tab === 'loader'`, `period` stored in `localStorage` key `preconicai.crew.period`). Week edit → `api.put(`/crew/${id}/hours`, { cells: [{ weekId, hours }] })`; month edit → `api.put(`/crew/${id}/month-hours`, { monthNo, hours })`. Phase classes are `ph-build` / `ph-closeout` (not `build`, which is a global layout class).
 
 **Backend:** `PUT /api/crew/{id:long}/hours` (`HoursIn`), `PUT /api/crew/{id:long}/month-hours` (`MonthIn`) → `CrewData`; both log `team.hours`.
 

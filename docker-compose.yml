@@ -1,36 +1,38 @@
-# Gridline, self-hosted: PostgreSQL + the Gridline image. Copy .env.example to .env and set the passwords first.
+# PreconicAI, self-hosted: PostgreSQL + the PreconicAI image. Copy .env.example to .env and set the passwords first.
 #   docker compose up -d --build
 #   open http://localhost:8080 and create your company (or sign in with the demo users if DEMO data was loaded)
 services:
   db:
-    image: postgres:17-alpine
+    build: ./db/postgres            # postgres:17-alpine + pgvector compiled in (see db/postgres/Dockerfile)
     restart: unless-stopped
     environment:
-      POSTGRES_DB: gridline
-      POSTGRES_USER: gridline
+      POSTGRES_DB: preconicai
+      POSTGRES_USER: preconicai
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U gridline -d gridline"]
+      test: ["CMD-SHELL", "pg_isready -U preconicai -d preconicai"]
       interval: 10s
       timeout: 5s
       retries: 10
 
   app:
-    build: .
-    image: gridline:latest
+    build:
+      context: .
+      dockerfile: api-2.0/Dockerfile   # API 2.0 (controllers); use "Dockerfile" for the first API
+    image: preconicai:latest
     restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
     ports:
-      - "${GRIDLINE_PORT:-8080}:8080"
+      - "${PRECONICAI_PORT:-8080}:8080"
     environment:
-      ConnectionStrings__Gridline: "Host=db;Port=5432;Database=gridline;Username=gridline;Password=${POSTGRES_PASSWORD};Search Path=gridline,public"
+      ConnectionStrings__PreconicAi: "Host=db;Port=5432;Database=preconicai;Username=preconicai;Password=${POSTGRES_PASSWORD};Search Path=preconicai,public"
       Db__AutoMigrate: "true"
       Email__PublicUrl: ${PUBLIC_URL:-http://localhost:8080}
-      Email__From: ${EMAIL_FROM:-Gridline <no-reply@example.com>}
+      Email__From: ${EMAIL_FROM:-PreconicAI <no-reply@example.com>}
       Email__Smtp__Host: ${SMTP_HOST:-}
       Email__Smtp__Port: ${SMTP_PORT:-587}
       Email__Smtp__User: ${SMTP_USER:-}
@@ -44,9 +46,65 @@ services:
       AzureOpenAI__Endpoint: ${AZURE_OPENAI_ENDPOINT:-}
       AzureOpenAI__Deployment: ${AZURE_OPENAI_DEPLOYMENT:-}
       AzureOpenAI__Key: ${AZURE_OPENAI_KEY:-}
+      Ai__Enabled: ${AI_ENABLED:-false}
+      Ai__BaseUrl: http://ai:8000
+      Ai__SharedSecret: ${AI_SHARED_SECRET:-}
     volumes:
       - uploads:/data
+
+  ai:
+    build: ./ai
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://preconic_ai:${AI_DB_PASSWORD:?set AI_DB_PASSWORD in .env}@db:5432/preconicai
+      API_BASE_URL: http://app:8080/api
+      AI_SHARED_SECRET: ${AI_SHARED_SECRET:?set AI_SHARED_SECRET in .env}
+      LLM_PROVIDER: ${LLM_PROVIDER:-azure-openai}
+      AZURE_OPENAI_ENDPOINT: ${AZURE_OPENAI_ENDPOINT:-}
+      AZURE_OPENAI_DEPLOYMENT: ${AZURE_OPENAI_DEPLOYMENT:-}
+      AZURE_OPENAI_KEY: ${AZURE_OPENAI_KEY:-}
+      AZURE_CLAUDE_ENDPOINT: ${AZURE_CLAUDE_ENDPOINT:-}
+      AZURE_CLAUDE_API_KEY: ${AZURE_CLAUDE_API_KEY:-}
+      AZURE_CLAUDE_MODEL: ${AZURE_CLAUDE_MODEL:-}
+      EMBED_MODEL: BAAI/bge-base-en-v1.5
+    volumes:
+      - aimodels:/models          # embedding model cache
+    # no ports: internal only, reached through the .NET API's /api/ai/* proxy
+
+  ai-worker:
+    build: ./ai
+    image: preconicai-ai:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["python", "-m", "worker.run"]
+    environment:
+      DATABASE_URL: postgresql://preconic_ai:${AI_DB_PASSWORD:?set AI_DB_PASSWORD in .env}@db:5432/preconicai
+      API_BASE_URL: http://app:8080/api
+      EMBED_MODEL: BAAI/bge-base-en-v1.5
+    volumes:
+      - uploads:/data:ro          # read-only: Document PDFs to extract text from
+      - aimodels:/models
+
+  demo:
+    # the executive demo page (ai/demo2.py): http://<server>:8002, sign in with a PreconicAI user
+    build:
+      context: ./ai
+      dockerfile: Dockerfile.demo
+    image: preconicai-demo:latest
+    restart: unless-stopped
+    depends_on:
+      - app
+    command: ["python", "demo2.py", "--no-start", "--no-browser", "--host", "0.0.0.0", "--port", "8002",
+              "--api", "http://app:8080", "--ai", "http://ai:8000", "--app-url", "${PUBLIC_URL:-http://localhost:8080}"]
+    ports:
+      - "${DEMO_PORT:-8002}:8002"
 
 volumes:
   pgdata:
   uploads:
+  aimodels:

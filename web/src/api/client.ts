@@ -1,30 +1,29 @@
-// Thin fetch wrapper for the Gridline API. The access token is shared by every tab (it is per user,
+// Thin fetch wrapper for the PreconicAI API. The access token is shared by every tab (it is per user,
 // not per project); everything project-specific comes from the page address, so tabs stay independent.
-import { debugLog } from './debug'
+import { debugLog, nextCallId } from './debug'
 
 export class ApiError extends Error {
   status: number; code?: string; detail?: unknown
   constructor(status: number, message: string, code?: string, detail?: unknown) { super(message); this.status = status; this.code = code; this.detail = detail }
 }
-const TOKEN_KEY = 'gridline.token'
+const TOKEN_KEY = 'preconicai.token'
 export const tokenStore = {
   get(): string | null { try { return localStorage.getItem(TOKEN_KEY) } catch { return null } },
   set(t: string | null) { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY) } catch { /* private mode */ } },
 }
-export const tabId = (() => { try { let t = sessionStorage.getItem('gridline.tab'); if (!t) { t = crypto.randomUUID(); sessionStorage.setItem('gridline.tab', t) } return t } catch { return crypto.randomUUID() } })()
+export const tabId = (() => { try { let t = sessionStorage.getItem('preconicai.tab'); if (!t) { t = crypto.randomUUID(); sessionStorage.setItem('preconicai.tab', t) } return t } catch { return crypto.randomUUID() } })()
 
-let seq = 0
 async function request<T>(method: string, url: string, body?: unknown, init?: RequestInit): Promise<T> {
   const headers: Record<string, string> = { 'X-Tab-Id': tabId }
   const token = tokenStore.get(); if (token) headers.Authorization = `Bearer ${token}`
   let payload: BodyInit | undefined
   if (body instanceof FormData || body instanceof Blob || body instanceof ArrayBuffer) payload = body as BodyInit
   else if (body !== undefined) { headers['Content-Type'] = 'application/json'; payload = JSON.stringify(body) }
-  const id = ++seq, started = performance.now()
+  const id = nextCallId(), started = performance.now()
   debugLog.request(id, method, `/api${url}`, body)
   let res: Response
   try { res = await fetch(`/api${url}`, { method, headers, body: payload, ...init }) }
-  catch (e) { debugLog.failed(id, method, `/api${url}`, e, performance.now() - started); throw new ApiError(0, 'Can’t reach the Gridline API. Is it running?', 'offline') }
+  catch (e) { debugLog.failed(id, method, `/api${url}`, e, performance.now() - started); throw new ApiError(0, 'Can’t reach the PreconicAI API. Is it running?', 'offline') }
   const type = res.headers.get('content-type') ?? ''
   const data = res.status === 204 ? undefined : type.includes('json') ? await res.json().catch(() => null) : await res.text()
   debugLog.response(id, method, `/api${url}`, res.status, data, performance.now() - started)
@@ -45,7 +44,7 @@ export const api = {
   async download(url: string, fallbackName: string) {
     const headers: Record<string, string> = { 'X-Tab-Id': tabId }
     const token = tokenStore.get(); if (token) headers.Authorization = `Bearer ${token}`
-    const id = ++seq, started = performance.now()
+    const id = nextCallId(), started = performance.now()
     debugLog.request(id, 'GET', `/api${url}`, undefined)
     const res = await fetch(`/api${url}`, { headers })
     if (!res.ok) {

@@ -4,8 +4,11 @@
 **/dist
 **/.vite
 **/*.tsbuildinfo
-api/src/Gridline.Api/data
-api/src/Gridline.Api/appsettings.*.private.json
+api/src/Preconic.Api/data
+**/appsettings.*.private.json
+ai/.env
+ai/.venv
+ai/.models
 db backup
 app md
 docs

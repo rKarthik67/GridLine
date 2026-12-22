@@ -9,7 +9,7 @@
 --  * Precon services has its own team, with hours per precon task (default tasks + ad-hoc ones per project)
 --  * Precon services and Project overheads: Quoted % (was: allowable markup) — quoted = billable × %
 --  * each person picks which crew plan columns they see (this project or all projects)
-SET search_path = gridline, public;
+SET search_path = preconicai, public;
 
 -- ---------------------------------------------------------------- people
 ALTER TABLE Staff ADD COLUMN IF NOT EXISTS TeamGroup text NOT NULL DEFAULT 'operations';

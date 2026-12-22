@@ -8,7 +8,7 @@ export function AuthShell({ title, lead, children, footer }: { title: string; le
     <div className="signin">
       <div className="art">
         <div>
-          <Link to="/signin" className="brand" style={{ padding: 0, textDecoration: 'none' }}><span className="mark">G</span><b>Gridline<i>.</i></b></Link>
+          <Link to="/signin" className="brand" style={{ padding: 0, textDecoration: 'none' }}><span className="mark">P</span><b>Preconic<i>AI</i></b></Link>
           <div className="art-eyebrow">Preconstruction workspace</div>
           <h1>Level every bid.<br />Price every <i>project.</i></h1>
           <p className="art-lead">Bid leveling, scope matching, crew and precon planning and the price roll-up, in one place your whole precon team works in together, live.</p>

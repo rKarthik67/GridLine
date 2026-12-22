@@ -22,7 +22,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!tokenStore.get()) { setLoading(false); return }
     api.get<Me>('/me').then(setMe).catch(() => tokenStore.set(null)).finally(() => setLoading(false))
     // Sign-out in one tab signs every tab out; sign-in in one tab signs every tab in.
-    const onStorage = (e: StorageEvent) => { if (e.key === 'gridline.token') { if (!e.newValue) setMe(null); else api.get<Me>('/me').then(setMe).catch(() => {}) } }
+    const onStorage = (e: StorageEvent) => { if (e.key === 'preconicai.token') { if (!e.newValue) setMe(null); else api.get<Me>('/me').then(setMe).catch(() => {}) } }
     window.addEventListener('storage', onStorage); return () => window.removeEventListener('storage', onStorage)
   }, [])
   const value: AuthState = {

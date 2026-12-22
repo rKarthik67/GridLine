@@ -5,7 +5,7 @@ import { Icon } from './Icon'
 export class ErrorBoundary extends Component<{ children: ReactNode; where?: string }, { error: Error | null }> {
   state = { error: null as Error | null }
   static getDerivedStateFromError(error: Error) { return { error } }
-  componentDidCatch(error: Error, info: { componentStack?: string | null }) { console.error('[gridline] page crashed', this.props.where, error, info.componentStack) }
+  componentDidCatch(error: Error, info: { componentStack?: string | null }) { console.error('[preconicai] page crashed', this.props.where, error, info.componentStack) }
   render() {
     const e = this.state.error
     if (!e) return this.props.children

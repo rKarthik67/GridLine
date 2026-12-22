@@ -4,7 +4,7 @@ Portfolio — Start a project: import from Excel template (entry point)
 ### Summary
 The same "Start a project" button and `/projects/new` route that open the blank-start flow also open the
 `StartProject` modal's default "Import from Excel" mode, where a user uploads a filled template workbook and
-Gridline builds the whole project from it. This ticket covers only how the Portfolio page opens that modal (in its
+PreconicAI builds the whole project from it. This ticket covers only how the Portfolio page opens that modal (in its
 import-first default state) and wires the finished result back into the list — the upload/check/preview and the
 create call themselves are `StartProject.tsx`'s concern and are documented fully in
 `app md/StartProject/01-import-excel-upload-and-validate.md` and

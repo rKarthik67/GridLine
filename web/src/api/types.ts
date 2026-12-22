@@ -3,7 +3,7 @@ export type Stage = 'lead' | 'pursuit' | 'bidding' | 'submitted' | 'awarded' | '
 export type BidState = 'invited' | 'bidding' | 'posted' | 'late' | 'incomplete' | 'notplansspecs' | 'undecided' | 'disqualified' | 'declined'
 export type AnswerKind = 'included' | 'excluded' | 'amount' | 'price' | 'text' | 'blank'
 export type Desired = 'included' | 'excluded' | 'price' | 'text'
-export interface Me { userId: number; name: string; initials: string; colour: string; email: string; roles: string[]; capabilities: string[]; company: { id: number; name: string; slug: string; plan: string; trialEndsOn: string | null } }
+export interface Me { userId: number; name: string; initials: string; colour: string; email: string; roles: string[]; capabilities: string[]; company: { id: number; name: string; slug: string; plan: string; trialEndsOn: string | null; aiEnabled: boolean } }
 export interface ProjectRow { projectId: number; projectNo: string; projectName: string; stage: Stage; clientName: string | null; projectType: string | null; city: string | null; stateCode: string | null; bidDueOn: string | null; primaryVersionNo: number | null; grossArea: number; trades: number; tradesCarried: number; tradesTotal: number | null; contractTotal: number | null; estimator: string | null; estimatorId: number | null; isMember: boolean; isFavourite: boolean; peopleHere: number }
 export interface Version { versionId: number; versionNo: number; versionLabel: string | null; isPrimary: boolean; status: string; grossArea: number; buildMonths: number | null; feePct: number; baselineName: string | null; copiedFromVersionId: number | null; createdAt: string; rowRev: number
   /** zones equal total project area (gross area = Σ zone SF not excluded) */ zonesSetArea: boolean; primaryAreaUnit: AreaUnit; primaryUnitLabel: UnitLabel; totalUnits: number }
@@ -16,10 +16,13 @@ export interface ScopeZone { zoneId: number; zoneCode: string; zoneName: string;
 export interface ProjectDetail { projectId: number; projectNo: string; projectName: string; stage: Stage; clientName: string | null; projectType: string | null; contractType: string | null; divisionId: number | null; branchId: number | null; street: string | null; city: string | null; stateCode: string | null; countyName: string | null; postalCode: string | null; bidDueOn: string | null; crmRef: string | null; estimatorId: number | null; managerId: number | null; rowRev: number; versions: Version[]
   /** schedule dates (was: Project setup dates) — the crew plan's weeks follow them */ preconStartOn: string | null; preconEndOn: string | null; buildStartOn: string | null; buildEndOn: string | null; closeoutOn: string | null; salaryEscalationPct: number; access: 'viewer' | 'editor' | 'owner' }
 /** A trade partner's bid on a trade (a lane: A, B, C …). isCarried = picked. */
-export interface Bid { bidId: number; tradeId: number; laneNo: number; bidderName: string; partnerId: number | null; state: BidState; isPosted: boolean; isCarried: boolean; baseAmount: number | null; scopeAdjustments: number; totalAmount: number | null; addedByUser: boolean; baseSource: string | null; email: string | null; contact: string | null; rank: number | null; rowRev: number; hiddenInScope: boolean }
+export interface Bid { bidId: number; tradeId: number; laneNo: number; bidderName: string; partnerId: number | null; state: BidState; isPosted: boolean; isCarried: boolean; baseAmount: number | null; scopeAdjustments: number; totalAmount: number | null; addedByUser: boolean; baseSource: string | null; email: string | null; contact: string | null; rank: number | null; rowRev: number; hiddenInScope: boolean
+  /** Procurement analysis: anticipated buy savings ($) typed for this bidder (null = not entered). */
+  buyoutSavings: number | null }
 export interface Benchmark { csiCode: string; lowPerSf: number; medianPerSf: number; highPerSf: number; projects: number }
-/** carriedValue = picked value (picked bid total + adjustment, or the plug). */
-export interface Trade { tradeId: number; versionId: number; csiCode: string; codeId: number | null; tradeName: string; scopeNo: number; kitId: number | null; estimatorId: number | null; bidDueOn: string | null; lowestValue: number | null; carriedValue: number | null; adjustment: number; budgetValue: number | null; budgetDelta: number | null; buyoutPct: number | null; plugAmount: number | null; clientNote: string | null; teamNote: string | null; sortOrder: number | null; rowRev: number; changedAt: string; changedByName: string | null; zonesFromScope: boolean; bids: Bid[]; zoneShares: Record<string, number>; benchmark: Benchmark | null }
+/** carriedValue = picked value: the plug when one is set (it replaces the picked bid, as in HPM), otherwise picked bid total + adjustment.
+ *  buyoutPct / buyoutSavings / anticipatedValue = the picked bid's procurement analysis (savings ÷ carried, savings, carried − savings). */
+export interface Trade { tradeId: number; versionId: number; csiCode: string; codeId: number | null; tradeName: string; scopeNo: number; kitId: number | null; estimatorId: number | null; bidDueOn: string | null; lowestValue: number | null; carriedValue: number | null; adjustment: number; budgetValue: number | null; budgetDelta: number | null; buyoutPct: number | null; buyoutSavings: number | null; anticipatedValue: number | null; plugAmount: number | null; clientNote: string | null; teamNote: string | null; sortOrder: number | null; rowRev: number; changedAt: string; changedByName: string | null; zonesFromScope: boolean; bids: Bid[]; zoneShares: Record<string, number>; benchmark: Benchmark | null }
 export interface BidBoardData { version: Version; zones: Zone[]; trades: Trade[]; budgets: { budgetColumnId: number; budgetName: string; values: number }[]; baselineName: string | null; totalsHash: string | null }
 export interface TradeReply { trade: Trade; totalsHash: string; matched: boolean | null }
 export interface ScopeLine { lineId: number; section: 'baserequirement' | 'tradeitem' | 'zone'; sortKey: number; isHeading: boolean; lineText: string; desired: Desired | null; skipInAdjustments: boolean; indent: number; lineNote: string | null; zoneId: number | null; requirementLineId: number | null; sumId?: number | null; rowRev: number }
@@ -33,7 +36,9 @@ export interface RatesData { markups: MarkupRow[]; costs: { code: 'genreq' | 'pr
 /** Fee carve-outs (was: fee exclusions). feeExcludes: genreq, precon, reserves, bond, cover. */
 export interface CarveOuts { applyFeeExcludes: boolean; feeExcludes: string[]; excludeGenreqFromDirect: boolean; reservePrecon: string[]; reserveGenconds: string[]; feePct: number; feeOff: boolean }
 export interface IndirectRow { indirectId: number; itemName: string; amount: number; outsideFee: boolean; sortOrder: number; description: string | null; isOff: boolean }
-export interface RollUpData { versionId: number; totalsHash: string; grossArea: number; lines: SummaryLineDto[]; zones: Zone[]; indirect: IndirectRow[]; markups: MarkupRow[]; zoneReserves: string[]; carveOuts: CarveOuts
+export interface RollUpData { versionId: number; totalsHash: string; grossArea: number; lines: SummaryLineDto[]; zones: Zone[]; indirect: IndirectRow[]; markups: MarkupRow[]; zoneReserves: string[]
+  /** Potential buyout savings: sum of the trades' anticipated buy savings (from the picked bids' procurement analysis). */
+  buyout?: { savings: number; trades: number }; carveOuts: CarveOuts
   input: { tradesTotal: number; genreqTotal: number; preconTotal: number; grossArea: number; markups: { code: string; name: string; appliesTo: 'direct' | 'subtotal' | 'contract' | 'tax'; ratePct: number; fixedAmount?: number | null; sortOrder: number }[]; indirect: { name: string; amount: number; outsideFee?: boolean }[]; zoneShares?: Record<string, number> | null
     options?: { feeExcludes?: string[]; excludeGenreqFromDirect?: boolean; reservePrecon?: string[]; reserveGenconds?: string[] }; gencondsTotal?: number } }
 export type TeamGroup = 'operations' | 'siteops' | 'corporate'
@@ -91,4 +96,4 @@ export interface UnitPriceItem {
 }
 export interface UnitPricesData { items: UnitPriceItem[] }
 export interface TradeUnitPrice { unitRateId: number; index: number; description: string; unit: string | null; price: number | null; note: string | null; isSelected: boolean }
-export interface Features { options: boolean; provisionalsums: boolean; unitrates: boolean }
+export interface Features { options: boolean; provisionalsums: boolean; unitrates: boolean; ai: boolean }

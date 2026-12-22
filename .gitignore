@@ -12,15 +12,24 @@ playwright-report/
 # certificates and env files
 .env
 .env.*
+!ai/.env.example
 *.pfx
 *.key
 
 # local uploads, offline NuGet cache, scratch
 # (appsettings.*.private.json and db backup/ are committed on purpose: keep the repository private)
-api/src/Gridline.Api/data/
+api/src/Preconic.Api/data/
 api/packages.zip
 _sync/
 _to_delete/
+
+# ai/ (pgvector model cache, Python virtualenv)
+ai/.venv/
+ai/__pycache__/
+ai/**/__pycache__/
+ai/.models/
+ai/.run/
+ai/.pytest_cache/
 
 # editors and OS
 .vs/

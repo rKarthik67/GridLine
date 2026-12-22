@@ -45,7 +45,7 @@ export function ScratchPad({ tradeId, vid, canEdit, title, popout = true }: { tr
   useEffect(() => { if (data && Date.now() - mine.current > 4000 && state === 'saved') setGen(g => g + 1) }, [dataUpdatedAt]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    try { bc.current = new BroadcastChannel(`gridline-scratch-${tradeId}`) } catch { bc.current = null }
+    try { bc.current = new BroadcastChannel(`preconicai-scratch-${tradeId}`) } catch { bc.current = null }
     if (bc.current) bc.current.onmessage = () => qc.invalidateQueries({ queryKey: key })
     return () => { flush(); bc.current?.close() }
   }, [tradeId]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -95,7 +95,7 @@ export function ScratchPad({ tradeId, vid, canEdit, title, popout = true }: { tr
   function openPopup() {
     flush()
     const w = Math.min(1400, screen.availWidth - 80), h = Math.min(900, screen.availHeight - 80)
-    window.open(`/scratch/${vid}/${tradeId}?title=${encodeURIComponent(title ?? '')}`, `gridline-scratch-${tradeId}`, `width=${w},height=${h},left=40,top=40,resizable=yes`)
+    window.open(`/scratch/${vid}/${tradeId}?title=${encodeURIComponent(title ?? '')}`, `preconicai-scratch-${tradeId}`, `width=${w},height=${h},left=40,top=40,resizable=yes`)
   }
 
   if (isLoading || !data) return <Loading what="the scratch pad" />

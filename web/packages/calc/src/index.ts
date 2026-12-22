@@ -1,4 +1,4 @@
-// @gridline/calc — the pricing rules, shared by the browser (instant results) and checked by the API.
+// @preconicai/calc — the pricing rules, shared by the browser (instant results) and checked by the API.
 // The C# copy in the API must pass the same test vectors (test/vectors.json).
 // All money is in dollars; results are rounded to cents.
 
@@ -8,16 +8,22 @@ export type BidState = 'invited' | 'bidding' | 'posted' | 'late' | 'incomplete' 
 
 export interface ScopeLineIn { lineId: number; section: LineSection; isHeading?: boolean; skipInAdjustments?: boolean; archived?: boolean }
 export interface AnswerIn { lineId: number; bidId: number; kind: AnswerKind; amount?: number | null }
-export interface BidIn { bidId: number; isPosted: boolean; isCarried: boolean; state: BidState; baseAmount: number | null }
+export interface BidIn { bidId: number; isPosted: boolean; isCarried: boolean; state: BidState; baseAmount: number | null
+  /** Procurement analysis: the bidder's anticipated buy savings in dollars (typed in Scope match). */
+  buyoutSavings?: number | null }
 export interface TradeIn {
   tradeId: number; adjustment: number; plugAmount?: number | null; budgetValue?: number | null
   bids: BidIn[]; lines?: ScopeLineIn[]; answers?: AnswerIn[]
   zoneShares?: Record<string, number>          // zoneCode -> share (0..1)
 }
-export interface BidOut { bidId: number; scopeAdjustments: number; totalAmount: number | null; rank: number | null }
+export interface BidOut { bidId: number; scopeAdjustments: number; totalAmount: number | null; rank: number | null
+  /** Anticipated buy savings ($) as typed, savings ÷ bid total × 100, and bid total − savings (was: PROCUREMENT ANALYSIS rows). */
+  buyoutSavings: number | null; buyoutPct: number | null; anticipatedAmount: number | null }
 export interface TradeOut {
   tradeId: number; bids: BidOut[]; lowestValue: number | null; carriedValue: number | null
   budgetDelta: number | null; usesPlug: boolean; zoneAmounts: Record<string, number>
+  /** Trade buyout (from the picked bid's procurement analysis): savings, savings ÷ carried × 100, carried − savings. */
+  buyoutSavings: number | null; buyoutPct: number | null; anticipatedValue: number | null
 }
 
 export const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100
@@ -36,26 +42,42 @@ export function scopeAdjustments(lines: ScopeLineIn[] = [], answers: AnswerIn[] 
 /** Everything the trade summary shows for one trade. */
 export function calcTrade(t: TradeIn): TradeOut {
   const adj = scopeAdjustments(t.lines, t.answers)
-  const bids: BidOut[] = t.bids.map(b => ({
-    bidId: b.bidId,
-    scopeAdjustments: adj.get(b.bidId) ?? 0,
-    totalAmount: b.baseAmount == null ? null : round2(b.baseAmount + (adj.get(b.bidId) ?? 0)),
-    rank: null,
-  }))
+  const bids: BidOut[] = t.bids.map(b => {
+    const totalAmount = b.baseAmount == null ? null : round2(b.baseAmount + (adj.get(b.bidId) ?? 0))
+    const sav = b.buyoutSavings ?? 0
+    return {
+      bidId: b.bidId,
+      scopeAdjustments: adj.get(b.bidId) ?? 0,
+      totalAmount,
+      rank: null,
+      buyoutSavings: b.buyoutSavings ?? null,
+      buyoutPct: totalAmount != null && totalAmount > 0 ? round2(sav / totalAmount * 100) : null,
+      anticipatedAmount: totalAmount == null ? null : round2(totalAmount - sav),
+    }
+  })
   const eligible = bids.filter((o, i) => t.bids[i].isPosted && t.bids[i].state !== 'disqualified' && o.totalAmount != null)
   const sorted = [...eligible].sort((a, b) => (a.totalAmount! - b.totalAmount!))
   sorted.forEach((o, i) => { o.rank = i > 0 && sorted[i - 1].totalAmount === o.totalAmount ? sorted[i - 1].rank : i + 1 })
-  const lowestValue = sorted.length ? sorted[0].totalAmount : null
   const carriedIdx = t.bids.findIndex(b => b.isCarried)
   const carried = carriedIdx >= 0 ? bids[carriedIdx].totalAmount : null
-  const usesPlug = carried == null && t.plugAmount != null && t.plugAmount !== 0
-  const carriedValue = carried != null ? round2(carried + (t.adjustment || 0)) : (usesPlug ? round2(t.plugAmount!) : null)
+  // A plug above zero is the trade's value — it replaces the picked bid too (as in HPM's sp_calcBidQuoteTotals).
+  const usesPlug = t.plugAmount != null && t.plugAmount > 0
+  const carriedValue = usesPlug ? round2(t.plugAmount!) : carried != null ? round2(carried + (t.adjustment || 0)) : null
+  // With no bids at all, the plug is also the lowest.
+  const lowestValue = sorted.length ? sorted[0].totalAmount : usesPlug ? round2(t.plugAmount!) : null
+  // Buyout follows the picked bid's savings; a plug or adjustment moves the savings by (carried − picked), like HPM.
+  const quoteSav = carriedIdx >= 0 ? (t.bids[carriedIdx].buyoutSavings ?? 0) : 0
+  const buyoutSavings = carriedValue == null ? null
+    : carried != null && carried > 0 && quoteSav !== 0 ? round2(quoteSav + (carriedValue - carried)) : 0
+  const anticipatedValue = carriedValue == null ? null : round2(carriedValue - (buyoutSavings ?? 0))
+  const buyoutPct = carriedValue == null ? null : carriedValue > 0 ? round2((buyoutSavings ?? 0) / carriedValue * 100) : 0
   const basis = carriedValue ?? lowestValue ?? 0
   const zoneAmounts: Record<string, number> = {}
   for (const [z, s] of Object.entries(t.zoneShares ?? {})) zoneAmounts[z] = round2(basis * s)
   return {
     tradeId: t.tradeId, bids, lowestValue, carriedValue, usesPlug, zoneAmounts,
     budgetDelta: carriedValue != null && t.budgetValue != null ? round2(carriedValue - t.budgetValue) : null,
+    buyoutSavings, buyoutPct, anticipatedValue,
   }
 }
 

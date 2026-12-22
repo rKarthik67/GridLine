@@ -10,12 +10,12 @@
 --     Discounted price = price × Quoted %, indirects = discounted × each roll-up line's share of the contract, Quoted price = sum.
 --     Not part of the contract total.
 -- The tables from 005 were never used (the features were switched off), so the ones that don't fit are replaced.
-SET search_path = gridline, public;
+SET search_path = preconicai, public;
 
 DROP TABLE IF EXISTS PriceOptionBid, ProvisionalSumBid, UnitRateBid;
 DO $$ BEGIN   -- the 005 UnitRate (per trade, with ItemText) is replaced; a re-run leaves the new one alone
-  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'gridline' AND table_name = 'unitrate' AND column_name = 'itemtext') THEN
-    DROP TABLE gridline.UnitRate CASCADE;
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'preconicai' AND table_name = 'unitrate' AND column_name = 'itemtext') THEN
+    DROP TABLE preconicai.UnitRate CASCADE;
   END IF;
 END $$;
 

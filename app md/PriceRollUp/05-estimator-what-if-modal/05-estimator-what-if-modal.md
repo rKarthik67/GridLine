@@ -59,9 +59,9 @@ own**.
 - Local-only state `Inputs` (trades/genreq/precon/buyoutPct strings, `rates`/`fixed` maps per markup code, an
   `indirect` array mirroring custom lines, carve-out/reserve selections, shared-savings flags/percentages).
 - `est = useMemo(() => calcSummary(toSummaryIn(data, x)), [data, x])` — recalculates the full line set on every
-  keystroke using the shared `@gridline/calc` package (`calcSummary`, `SummaryIn` type), the exact same function the
+  keystroke using the shared `@preconicai/calc` package (`calcSummary`, `SummaryIn` type), the exact same function the
   Price roll-up page itself uses for its live-draft preview.
-- Shared-savings math is modal-local, not part of `@gridline/calc`: `buyout = trades × buyoutPct / 100`;
+- Shared-savings math is modal-local, not part of `@preconicai/calc`: `buyout = trades × buyoutPct / 100`;
   `buyoutBack = shared ? buyout × buyoutBackPct / 100 : 0`; `spent = shared ? reserves × reserveSpendPct / 100 :
   reserves`; `unspent = reserves − spent`; `reserveBack = shared ? unspent × reserveBackPct / 100 : 0`;
   `kept = buyout − buyoutBack + unspent − reserveBack`; reserves total = sum of estimate lines whose `code` starts

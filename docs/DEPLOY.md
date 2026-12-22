@@ -1,6 +1,6 @@
-# Hosting Gridline
+# Hosting PreconicAI
 
-Gridline ships as one container: the .NET API, the live hub (SignalR) and the built React app, with PostgreSQL 17 beside it. One installation serves many companies; each company's people, projects, trade partners and templates are isolated by the API.
+PreconicAI ships as one container: the .NET API, the live hub (SignalR) and the built React app, with PostgreSQL 17 beside it. One installation serves many companies; each company's people, projects, trade partners and templates are isolated by the API.
 
 ## 1. Quick start with Docker Compose
 
@@ -11,7 +11,24 @@ docker compose up -d --build
 
 Open `http://localhost:8080`. The first start applies `db/migrations` (001 → latest) and seeds the starter template library. Click **Create your company** to make the first company and its administrator, then invite your team from **Administration → People & access**.
 
-> The seed migration (002) also loads the demo company *Northshore Builders* with sample projects and users (`k.raman@northshore.example`, password set only when `Seed__DevPassword` is configured, which the image does not do in Production). It is harmless on a hosted instance and useful for demos; drop it with `DELETE FROM gridline.Company WHERE Slug = 'northshore'` if you don't want it.
+> The seed migration (002) also loads the demo company *Northshore Builders* with sample projects and users (`k.raman@northshore.example`, password set only when `Seed__DevPassword` is configured, which the image does not do in Production). It is harmless on a hosted instance and useful for demos; drop it with `DELETE FROM preconicai.Company WHERE Slug = 'northshore'` if you don't want it.
+
+### Already-deployed instances: migrating to PreconicAI
+
+If you have an existing deployed instance (previously "Gridline"), the Postgres database and role are named `gridline` from when they were first initialized — changing `POSTGRES_DB`/`POSTGRES_USER` in `.env`/`docker-compose.yml` does **not** rename an already-initialized Postgres database or role; it only affects brand-new volume initialization. Before pulling the new compose config / applying migration `016_rename_to_preconicai.sql`, rename them yourself:
+
+1. Take a backup first, the same way as [§5. Backups](#5-backups) below but under the still-current old name:
+
+   ```bash
+   docker compose exec db pg_dump -U gridline -Fc gridline > gridline-$(date +%F).dump
+   docker compose cp app:/data ./uploads-$(date +%F)
+   ```
+2. Run inside the running Postgres container:
+
+   ```bash
+   docker compose exec db psql -U gridline -d postgres -c "ALTER DATABASE gridline RENAME TO preconicai; ALTER ROLE gridline RENAME TO preconicai;"
+   ```
+3. Only then pull the new code and run `docker compose up -d --build`. Migration `016` will find the `gridline` *schema* already renamed to `preconicai` by then, or will rename it itself if you deploy that migration before performing a database-level rename — either order is safe, since it's a no-op when there's nothing left named `gridline`.
 
 ## 2. Configuration
 
@@ -19,8 +36,8 @@ Everything is an environment variable (`Section__Key`). The important ones:
 
 | Variable | Meaning | Default |
 |---|---|---|
-| `ConnectionStrings__Gridline` | PostgreSQL connection string. `Search Path=gridline,public` is added if missing. | required |
-| `Db__AutoMigrate` | Apply new `db/migrations/*.sql` files on start-up (the image sets `true`). You can also run `dotnet Gridline.Api.dll --migrate-only`. | `false` |
+| `ConnectionStrings__PreconicAi` | PostgreSQL connection string. `Search Path=preconicai,public` is added if missing. | required |
+| `Db__AutoMigrate` | Apply new `db/migrations/*.sql` files on start-up (the image sets `true`). You can also run `dotnet Preconic.Api.dll --migrate-only`. | `false` |
 | `Email__PublicUrl` | Public address of the app, used in invitation and reset links. | request host |
 | `Email__Smtp__Host/Port/User/Password`, `Email__From` | Outgoing mail. Without a host, links are written to the log and shown on screen. | not set |
 | `Signup__Enabled` | Allow anyone to create a company. Set `false` for a single-customer installation (invite-only). | `true` |
@@ -38,12 +55,12 @@ Everything is an environment variable (`Section__Key`). The important ones:
 Put a reverse proxy with TLS in front (Caddy, nginx, Traefik, an Azure Container App, AWS ALB…). It must pass WebSocket upgrades for `/hubs/project` and forward `X-Forwarded-For` / `X-Forwarded-Proto`. Example with Caddy:
 
 ```
-gridline.example.com {
+preconicai.example.com {
     reverse_proxy app:8080
 }
 ```
 
-Then set `HSTS=true` and `PUBLIC_URL=https://gridline.example.com` in `.env`.
+Then set `HSTS=true` and `PUBLIC_URL=https://preconicai.example.com` in `.env`.
 
 ## 4. What's built in for a hosted product
 
@@ -59,11 +76,11 @@ Then set `HSTS=true` and `PUBLIC_URL=https://gridline.example.com` in `.env`.
 PostgreSQL holds everything except uploaded files. Back up both:
 
 ```bash
-docker compose exec db pg_dump -U gridline -Fc gridline > gridline-$(date +%F).dump
+docker compose exec db pg_dump -U preconicai -Fc preconicai > preconicai-$(date +%F).dump
 docker compose cp app:/data ./uploads-$(date +%F)
 ```
 
-Restore with `pg_restore -d gridline --no-owner --no-privileges file.dump` into an empty database, copy the uploads back to the volume, and start the app (it will not re-run migrations the dump already contains).
+Restore with `pg_restore -d preconicai --no-owner --no-privileges file.dump` into an empty database, copy the uploads back to the volume, and start the app (it will not re-run migrations the dump already contains).
 
 ## 6. Upgrading
 

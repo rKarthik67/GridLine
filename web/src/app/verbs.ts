@@ -1,7 +1,7 @@
 // What an activity verb means in words (toasts, activity feed).
 export function describe(verb: string) {
-  const m: Record<string, string> = { 'bid.pick': 'picked a bid', 'bid.unpick': 'cleared a pick', 'bid.create': 'added a bidder', 'bid.update': 'changed a bid', 'bid.status': 'changed a bid status', 'bid.delete': 'removed a bid',
-    'trade.create': 'added a trade', 'trade.update': 'changed a trade', 'trade.plug': 'set a plug', 'trade.note': 'wrote a trade note', 'trade.adjust': 'adjusted a trade', 'trade.delete': 'deleted a trade', 'trade.zones': 'changed a zone split', 'trade.kit': 'applied a scope kit',
+  const m: Record<string, string> = { 'bid.pick': 'picked a bid', 'bid.unpick': 'cleared a pick', 'bid.create': 'added a bidder', 'bid.update': 'changed a bid', 'bid.status': 'changed a bid status', 'bid.delete': 'removed a bid', 'bid.buyout': 'changed a buy savings amount',
+    'trade.create': 'added a trade', 'trade.update': 'changed a trade', 'trade.plug': 'set a plug', 'trade.note': 'wrote a trade note', 'trade.adjust': 'adjusted a trade', 'trade.buyout': 'changed an anticipated buyout', 'trade.delete': 'deleted a trade', 'trade.zones': 'changed a zone split', 'trade.kit': 'applied a scope kit',
     'answer.update': 'updated scope answers', 'line.create': 'added a scope line', 'line.update': 'edited a scope line', 'line.delete': 'deleted a scope line', 'estimate.update': 'updated an internal estimate', 'scratch.update': 'edited a scratch pad',
     'markups.update': 'changed rates', 'feecarveouts.update': 'changed fee carve-outs', 'indirect.create': 'added an indirect item', 'indirect.update': 'changed an indirect item', 'indirect.delete': 'deleted an indirect item',
     'team.create': 'added crew', 'team.update': 'changed crew', 'team.delete': 'removed crew', 'team.hours': 'changed crew hours', 'team.schedule': 'changed the schedule',

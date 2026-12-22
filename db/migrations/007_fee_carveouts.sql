@@ -1,6 +1,6 @@
 -- Gridline v2 · migration 007 · fee carve-outs (was: fee exclusions), bid total options,
 -- on/off switches for rates and indirect items, and indirect item descriptions.
-SET search_path = gridline, public;
+SET search_path = preconicai, public;
 
 -- Fee carve-outs: which parts are left out of the fee base, and whether they apply at all
 ALTER TABLE ProjectVersion

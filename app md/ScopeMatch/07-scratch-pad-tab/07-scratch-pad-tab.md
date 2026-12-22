@@ -25,4 +25,4 @@ As an estimator, I want quick sums and notes next to a trade, so that I don't ne
 - ScopeMatch/01-scope-item-answer-grid
 
 ### Notes / edge cases
-- The original used HyperFormula (GPL); Gridline uses FortuneSheet's own MIT formula engine instead.
+- The original used HyperFormula (GPL); PreconicAI uses FortuneSheet's own MIT formula engine instead.

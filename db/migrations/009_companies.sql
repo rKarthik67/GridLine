@@ -7,7 +7,7 @@
 --    divisions, branches, qualification sets) are now unique per company. Login emails stay unique: one email = one person.
 --  * Sign-up, invitations and password resets: UserInvite, PasswordReset; failed-login lockout on AppUser.
 --  * Reference data that is the same for everyone (US states, CSI codes, units, per diem, markup types) stays shared.
-SET search_path = gridline, public;
+SET search_path = preconicai, public;
 
 -- ---------------------------------------------------------------- companies
 CREATE TABLE IF NOT EXISTS Company (
@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS Company (
   RowRev        int NOT NULL DEFAULT 1
 );
 DO $$ BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trgtouch' AND tgrelid = 'gridline.company'::regclass) THEN
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trgtouch' AND tgrelid = 'preconicai.company'::regclass) THEN
     CREATE TRIGGER TrgTouch BEFORE UPDATE ON Company FOR EACH ROW EXECUTE FUNCTION TouchRow();
   END IF;
 END $$;
@@ -48,13 +48,13 @@ SELECT 'library', 'Gridline starter library', 'internal', 'active', true WHERE N
 DO $$ DECLARE t text; BEGIN
   FOREACH t IN ARRAY ARRAY['AppUser','Project','TradePartner','Staff','StaffRole','Division','Branch','ScopeKit','RequirementSet','CostKit','QualificationSet','Activity'] LOOP
     -- names are unquoted (lower case) everywhere in this schema, so %s not %I
-    EXECUTE format('ALTER TABLE gridline.%s ADD COLUMN IF NOT EXISTS CompanyId bigint', t);
-    EXECUTE format('UPDATE gridline.%s SET CompanyId = 1 WHERE CompanyId IS NULL', t);
-    EXECUTE format('ALTER TABLE gridline.%s ALTER COLUMN CompanyId SET NOT NULL', t);
+    EXECUTE format('ALTER TABLE preconicai.%s ADD COLUMN IF NOT EXISTS CompanyId bigint', t);
+    EXECUTE format('UPDATE preconicai.%s SET CompanyId = 1 WHERE CompanyId IS NULL', t);
+    EXECUTE format('ALTER TABLE preconicai.%s ALTER COLUMN CompanyId SET NOT NULL', t);
     IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = lower('Fk' || t || 'Company')) THEN
-      EXECUTE format('ALTER TABLE gridline.%s ADD CONSTRAINT %s FOREIGN KEY (CompanyId) REFERENCES gridline.Company', t, 'Fk' || t || 'Company');
+      EXECUTE format('ALTER TABLE preconicai.%s ADD CONSTRAINT %s FOREIGN KEY (CompanyId) REFERENCES preconicai.Company', t, 'Fk' || t || 'Company');
     END IF;
-    EXECUTE format('CREATE INDEX IF NOT EXISTS %s ON gridline.%s (CompanyId)', 'Ix' || t || 'Company', t);
+    EXECUTE format('CREATE INDEX IF NOT EXISTS %s ON preconicai.%s (CompanyId)', 'Ix' || t || 'Company', t);
   END LOOP;
 END $$;
 

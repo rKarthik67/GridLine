@@ -3,11 +3,11 @@ Price roll-up — Export the roll-up (Excel / PDF)
 
 ### Summary
 The page header's Export menu lets the user download the current price roll-up as an Excel workbook or a PDF, both
-generated fresh from the server's saved roll-up data (not the browser's live draft), for sharing outside Gridline.
+generated fresh from the server's saved roll-up data (not the browser's live draft), for sharing outside PreconicAI.
 
 ### User story
 As an estimator, I want to export the price roll-up to Excel or PDF, so that I can share the build-up with people
-who don't have Gridline access or attach it to a bid package.
+who don't have PreconicAI access or attach it to a bid package.
 
 ### Acceptance criteria
 - [ ] The page header shows an "Export" menu (`ExportMenu`) with two items: "Price roll-up (Excel)" and "Price
@@ -36,7 +36,7 @@ who don't have Gridline access or attach it to a bid package.
 (`web/src/api/client.ts`) — a `fetch` with the auth/tab headers (not `api.get`, since the response is a binary
 file), reads the filename from `Content-Disposition` via regex, creates a Blob URL and an auto-clicked `<a download>`.
 
-**Backend:** `GET /exports/{kind}` → `Export.ExportEndpoints.Map` (`api/src/Gridline.Api/Export/ExportEndpoints.cs`),
+**Backend:** `GET /exports/{kind}` → `Export.ExportEndpoints.Map` (`api/src/Preconic.Api/Export/ExportEndpoints.cs`),
 `kind` restricted to the `Kinds` allowlist (includes `"price-roll-up.xlsx"`, `"price-roll-up.pdf"`).
 - Auth: `ctx.Me().Require("export.run")` (capability check, throws if missing — see `_Overview/Architecture.md`: Auth).
 - Scope: since `kind != "portfolio.xlsx"` and no `tradeId` is passed, resolves `Access.Version(w, versionId,

@@ -4,7 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../api/client'
 import type { AreaUnit, CarveOuts, ProjectDetail, RatesData, RollUpData, UnitLabel, Version, Zone } from '../../api/types'
-import { calcSummary } from '@gridline/calc'
+import { calcSummary } from '@preconicai/calc'
 import { IndirectModal } from './BidBoard'
 import { PageHead } from '../../components/Shell'
 import { Icon } from '../../components/Icon'
@@ -369,7 +369,7 @@ function Activity({ project }: { project: ProjectDetail }) {
   const { data } = useQuery({ queryKey: ['activity', project.projectId], queryFn: () => api.get<{ eventId: number; happenedAt: string; verb: string; subjectType: string; personName: string | null; initials: string | null; colour: string | null; versionId: number | null }[]>(`/projects/${project.projectId}/activity`), refetchInterval: 15000 })
   if (!data) return <Loading what="activity" />
   return <div className="timeline">{data.map(e => <div key={e.eventId} className="li" style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '6px 0', borderBottom: '1px solid var(--line)' }}>
-    <span className="pa" style={{ background: e.colour ?? '#888' }}>{e.initials ?? 'SY'}</span><div><b>{e.personName ?? 'Gridline'}</b> {describe(e.verb)}
+    <span className="pa" style={{ background: e.colour ?? '#888' }}>{e.initials ?? 'SY'}</span><div><b>{e.personName ?? 'PreconicAI'}</b> {describe(e.verb)}
       <div className="muted" style={{ fontSize: 11.5 }}>{new Date(e.happenedAt).toLocaleString()}{e.versionId ? ` · v${project.versions.find(v => v.versionId === e.versionId)?.versionNo ?? '?'}` : ''}</div></div></div>)}
     {!data.length && <div className="empty">Nothing yet.</div>}</div>
 }

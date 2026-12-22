@@ -1,5 +1,5 @@
 -- Gridline v2 · migration 004 · new vocabulary for the names users see (old names in comments)
-SET search_path = gridline, public;
+SET search_path = preconicai, public;
 UPDATE MarkupType SET MarkupName = 'Project overheads' WHERE MarkupCode = 'genreq';    -- was General requirements
 UPDATE MarkupType SET MarkupName = 'Precon services'   WHERE MarkupCode = 'precon';    -- was Preconstruction
 UPDATE MarkupType SET MarkupName = 'Works cover'       WHERE MarkupCode = 'cover';     -- was Builders risk

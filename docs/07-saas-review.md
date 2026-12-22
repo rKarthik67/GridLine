@@ -1,10 +1,10 @@
-# Gridline as a hosted product: review and refinement (November 2026)
+# PreconicAI as a hosted product: review and refinement (November 2026)
 
-This is the end-to-end review of Gridline done before packaging it as a SaaS product for preconstruction teams, written from two seats: the estimating lead who would use it every day, and the engineer who would run it for many customers. The first half is what was found; the second half is what was changed and what is still ahead.
+This is the end-to-end review of PreconicAI done before packaging it as a SaaS product for preconstruction teams, written from two seats: the estimating lead who would use it every day, and the engineer who would run it for many customers. The first half is what was found; the second half is what was changed and what is still ahead.
 
 ## 1. What the estimating workflow gets right
 
-Gridline already models the job the way a precon team actually does it, which is rare:
+PreconicAI already models the job the way a precon team actually does it, which is rare:
 
 - **One trade, many bids, one picked number.** The bid board keeps every bid visible next to the picked one, with budget, lowest and the delta to lowest. Plugs and adjustments are first-class, with a client note (what the owner sees) separated from a team note.
 - **Scope leveling is cell-level and typed.** Included / Excluded / amount / price / text per line per bidder, with formulas, cell colours and notes, and the base-requirements checklist locked at the top of every trade. Scope adjustments flow straight into the bid total and the rank. This is the part most tools get wrong.
@@ -49,7 +49,7 @@ Gridline already models the job the way a precon team actually does it, which is
 
 ## 5. How to review this build
 
-1. `cd web && npm run dev`, `cd api && .\Start-Gridline-API.ps1` (or `docker compose up -d --build`).
+1. `cd web && npm run dev`, `cd api && .\Start-PreconicAI-API.ps1` (or `docker compose up -d --build`).
 2. Open http://localhost:5173. Sign in as `k.raman@northshore.example` (demo company) and look at Portfolio, Bid board (filters *Under 3 bids* and *Wide spread*), Price roll-up (*By CSI division*), and Administration.
 3. Sign out and click **Create your company**. Notice the empty portfolio, the empty directory, the copied template library (Administration → Template library), and that `/p/EST-24031` is not found.
 4. Invite yourself at a second address from People & access; open the link in a private window; accept; check the role.
@@ -86,11 +86,11 @@ Everything that differs from `main`, grouped by area. Nothing was pushed to the 
 ### Database (`db/migrations`)
 | File | What it does |
 |---|---|
-| `009_companies.sql` | `Company` table (slug, names, time zone, brand colours, project numbering, plan, status, trial end). `CompanyId` added, backfilled to company 1, made NOT NULL and indexed on AppUser, Project, TradePartner, Staff, StaffRole, Division, Branch, ScopeKit, RequirementSet, CostKit, QualificationSet, Activity. Per-company uniqueness replaces global uniqueness on project numbers, partner names, staff numbers/emails, role names, division codes, branch names, qualification set names. `UserInvite`, `PasswordReset` tables; `FailedLogins`, `LockedUntil`, `PasswordChangedAt`, `EmailVerifiedAt`, `JobTitle` on AppUser; `LastUsedAt`, `UserAgent` on LoginToken. Views `ProjectSummary` (adds CompanyId, EstimatorId, dates) and `TradeBenchmark` (per company). Function `CopyCompanyLibrary(src, dst)` and the "Gridline starter library" company (slug `library`) filled from company 1. Idempotent. |
+| `009_companies.sql` | `Company` table (slug, names, time zone, brand colours, project numbering, plan, status, trial end). `CompanyId` added, backfilled to company 1, made NOT NULL and indexed on AppUser, Project, TradePartner, Staff, StaffRole, Division, Branch, ScopeKit, RequirementSet, CostKit, QualificationSet, Activity. Per-company uniqueness replaces global uniqueness on project numbers, partner names, staff numbers/emails, role names, division codes, branch names, qualification set names. `UserInvite`, `PasswordReset` tables; `FailedLogins`, `LockedUntil`, `PasswordChangedAt`, `EmailVerifiedAt`, `JobTitle` on AppUser; `LastUsedAt`, `UserAgent` on LoginToken. Views `ProjectSummary` (adds CompanyId, EstimatorId, dates) and `TradeBenchmark` (per company). Function `CopyCompanyLibrary(src, dst)` and the "PreconicAI starter library" company (slug `library`) filled from company 1. Idempotent. |
 | `010_data_cleanup.sql` | `FixMojibake()` and clean-up of Latin-1 double-encoded text ("Â·") in versions, budgets, trades, scope lines, answers, cost lines, qualifications, partners, projects. |
 | `011_template_text_cleanup.sql` | Broader `FixMojibake()` (cp1252 "â€“", "â€™" …) run over 34 text columns in template, project and directory tables. |
 
-### API (`api/src/Gridline.Api`)
+### API (`api/src/Preconic.Api`)
 | File | What changed |
 |---|---|
 | `Infrastructure/Auth.cs` | `CurrentUser` carries CompanyId, company name, slug, plan and trial end; `CurrentUser.System` for start-up work; `Passwords.Weakness()` policy (10+ chars, mixed); `Sessions` stamp so revoked sessions stop at once despite the 30 s cache; token `LastUsedAt`; users of suspended or library companies cannot sign in. |
