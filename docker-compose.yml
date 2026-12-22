@@ -76,7 +76,7 @@ services:
 
   ai-worker:
     build: ./ai
-    image: preconicai-ai:latest
+    image: preconicai-ai-worker:latest   # own name: building two services into one tag at the same time fails
     restart: unless-stopped
     depends_on:
       db:
