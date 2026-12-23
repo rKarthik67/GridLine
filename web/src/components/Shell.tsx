@@ -78,6 +78,7 @@ export function Shell({ title, crumbs, children, project }: { title: string; cru
           <div className="ng"><div className="nh"><span>My desk</span></div><div className="nl">
             <NavLink to="/projects" end data-was="Projects"><Icon name="folder" /><span>Portfolio</span></NavLink>
             <NavLink to="/projects/new" data-was="New project"><Icon name="plus" /><span>Start a project</span></NavLink>
+            <NavLink to="/connections"><Icon name="link" /><span>Connected apps</span></NavLink>
           </div></div>
           {project && PAGE_GROUPS.map(g => <div className="ng" key={g.key}><div className="nh">{g.key === 'project' && <Icon name="build" size="s" />}<span>{g.key === 'project' ? project.name : g.label}</span></div><div className="nl">
             {PROJECT_PAGES.filter(p => p.group === g.key && pageOn(p, feats as unknown as Record<string, boolean>)).map(p => <NavLink key={p.key} to={`${base}/${p.key}`} data-was={p.was}><Icon name={p.icon} /><span>{p.label}</span></NavLink>)}
@@ -119,7 +120,7 @@ function Palette({ project, onClose }: { project?: ShellProject; onClose(): void
   const items = useMemo<Item[]>(() => {
     const base = project ? `/p/${encodeURIComponent(project.no)}/v/${versionNo ?? project.versionNo}` : ''
     const pages: Item[] = project ? PROJECT_PAGES.filter(p => pageOn(p, feats as unknown as Record<string, boolean>)).map(p => ({ kind: 'page', label: p.label, hint: project.name, icon: p.icon, to: `${base}/${p.key}` })) : []
-    const desk: Item[] = [{ kind: 'page', label: 'Portfolio', hint: 'My desk', icon: 'folder', to: '/projects' }, { kind: 'page', label: 'Start a project', hint: 'My desk', icon: 'plus', to: '/projects/new' }, { kind: 'page', label: 'Account & password', hint: 'My desk', icon: 'team', to: '/account' }]
+    const desk: Item[] = [{ kind: 'page', label: 'Portfolio', hint: 'My desk', icon: 'folder', to: '/projects' }, { kind: 'page', label: 'Start a project', hint: 'My desk', icon: 'plus', to: '/projects/new' }, { kind: 'page', label: 'Connected apps', hint: 'My desk', icon: 'link', to: '/connections' }, { kind: 'page', label: 'Account & password', hint: 'My desk', icon: 'team', to: '/account' }]
     const admin: Item[] = isAdmin ? ADMIN_PAGES.map(p => ({ kind: 'admin', label: p.label, hint: 'Administration', icon: p.icon, to: `/admin/${p.key}` })) : []
     const projs: Item[] = (projects.data ?? []).map(p => ({ kind: 'project', label: p.projectName, hint: `${p.projectNo} · ${cap(p.stage)}${p.clientName ? ' · ' + p.clientName : ''}`, icon: 'build', to: `/p/${encodeURIComponent(p.projectNo)}/v/${p.primaryVersionNo ?? 1}/bid-board` }))
     const all = [...pages, ...projs, ...desk, ...admin]
