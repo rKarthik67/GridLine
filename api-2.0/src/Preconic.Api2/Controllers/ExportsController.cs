@@ -60,6 +60,10 @@ public sealed class ExportsController(Storage st, ILoggerFactory lf) : ApiContro
             case "bid-board.xlsx": (bytes, name) = (await ExportService.TradeSummaryXlsx(
                 w, s!.VersionId, head!), $"{head!.ProjectNo} v{head.VersionNo} bid board.xlsx");
             break;
+            // the bid board laid out like the screen (tiles, colours, roll-up rows, totals bar)
+            case "bid-board-view.xlsx": (bytes, name) = (await BidBoardSheet.Xlsx(
+                w, s!.VersionId, head!), $"{head!.ProjectNo} v{head.VersionNo} bid board.xlsx");
+            break;
             case "bid-quotes.pdf": (bytes, name) = (await ExportService.TradeQuotesPdf(
                 w, s!.VersionId, head!), $"{head!.ProjectNo} v{head.VersionNo} bid quotes.pdf");
             break;

@@ -68,6 +68,13 @@ export default function BidBoard({ project, version }: { project: ProjectDetail;
     if (raw.trim() && n == null) return toast(`"${raw}" is not a number`, 'alert')
     after(await run(() => api.put<TradeReply>(`/trades/${t.tradeId}/buyout`, n == null ? { clear: true } : { [field]: n }), 'Anticipated buyout saved'))
   }
+  /** Budget typed on the board (was: HPM bid spreadsheet "Budget" column). Empty clears it. */
+  async function saveBudget(t: Trade, raw: string) {
+    const n = toNum(raw)
+    if (raw.trim() && n == null) return toast(`"${raw}" is not a number`, 'alert')
+    if (n === (t.budgetValue ?? null)) return
+    await patchTrade(t, n == null ? { clearBudget: true } : { budgetValue: n }, n == null ? `Budget cleared on ${t.tradeName}` : `Budget saved on ${t.tradeName}`)
+  }
 
   const trades = data?.trades ?? []
   const zones = data?.zones ?? []
@@ -103,7 +110,7 @@ export default function BidBoard({ project, version }: { project: ProjectDetail;
       actions={<><span className="mut" style={{ fontSize: 11.5, marginRight: 4 }}><Icon name="sync" size="s" /> Saved · live</span>
         {canEdit && <button className="btn" onClick={() => setAddTrade(true)}><Icon name="plus" />Add trade</button>}
         {canEdit && <button className="btn" onClick={() => setImportOpen(true)}><Icon name="upload" />Import trades</button>}
-        <ExportMenu items={[['Bid board (Excel)', `/exports/bid-board.xlsx?versionId=${vid}`], ['Bid quotes (PDF)', `/exports/bid-quotes.pdf?versionId=${vid}`]]} /></>} />
+        <ExportMenu items={[['Bid board (Excel)', `/exports/bid-board-view.xlsx?versionId=${vid}`], ['Bid board data (Excel)', `/exports/bid-board.xlsx?versionId=${vid}`], ['Bid quotes (PDF)', `/exports/bid-quotes.pdf?versionId=${vid}`]]} /></>} />
     <div className="card blsheet">
       <div className="tb"><label className="sbox"><Icon name="search" size="s" /><input placeholder="Search trades or trade partners" value={q} onChange={e => setQ(e.target.value)} style={{ width: 220 }} /></label>
         <div className="pills">{([['all', 'All'], ['unres', 'Unresolved'], ['notlow', 'Not lowest'], ['single', 'Single bid'], ['lowcov', `Under ${GOOD_COVERAGE} bids`], ['spread', 'Wide spread'], ['plug', 'With plug / notes']] as [Filter, string][]).map(([k, l]) =>
@@ -150,7 +157,7 @@ export default function BidBoard({ project, version }: { project: ProjectDetail;
                 <small>{t.plugAmount ? (pk ? `Plug · replaces ${pk.bidderName}` : 'Plug value') : pk ? `${pk.bidderName}${t.adjustment ? ` · adj ${t.adjustment > 0 ? '+' : ''}${money(t.adjustment)}` : ''}` : 'No bid picked'}</small>
                 {bm && psf != null && <small title={`Past ${bm.projects} similar projects: $${bm.lowPerSf}–$${bm.highPerSf}/SF (median $${bm.medianPerSf})`} style={{ color: outOfRange ? 'var(--bad, #d1344b)' : 'var(--muted)' }}>
                   ${psf.toFixed(2)}/SF {outOfRange ? '· outside past range' : `· range $${bm.lowPerSf}–${bm.highPerSf}`}</small>}</div></div></td>
-            {showBudget && <><td className="n mut">{money(t.budgetValue)}</td><td className="n" style={{ color: (basis - (t.budgetValue ?? basis)) > 0 ? 'var(--bad,#d1344b)' : 'var(--good)' }}>{t.budgetValue == null ? '–' : `${basis - t.budgetValue > 0 ? '+' : ''}${money(basis - t.budgetValue)}`}</td></>}
+            {showBudget && <><td className="n mut">{canEdit ? <EditCell number value={t.budgetValue ?? ''} onSave={v => saveBudget(t, v)} placeholder="–" title="Trade budget: type a new amount (leave empty to clear)" className="bo" /> : money(t.budgetValue)}</td><td className="n" style={{ color: (basis - (t.budgetValue ?? basis)) > 0 ? 'var(--bad,#d1344b)' : 'var(--good)' }}>{t.budgetValue == null ? '–' : `${basis - t.budgetValue > 0 ? '+' : ''}${money(basis - t.budgetValue)}`}</td></>}
             <td className="n">{money(t.lowestValue)}</td><td className="n">{d2l == null ? '–' : d2l === 0 ? <span className="tag g">Lowest</span> : <span style={{ color: d2l > 0 ? 'var(--warn)' : 'var(--good)' }}>{d2l > 0 ? '+' : ''}{money(d2l)}</span>}</td>
             {buyout && <BuyoutCells t={t} canEdit={canEdit && !!pk && (pk.totalAmount ?? 0) > 0} onSave={(f, v) => saveBuyout(t, f, v)} />}
             {Array.from({ length: maxB }, (_, bi) => <td key={bi} className="bc">{t.bids[bi] ? <Tile t={t} b={t.bids[bi]} posted={posted} onPick={() => pick(t, t.bids[bi])} onOpen={() => setDrawer({ t, b: t.bids[bi] })} />

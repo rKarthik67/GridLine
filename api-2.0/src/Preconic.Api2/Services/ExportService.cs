@@ -25,7 +25,7 @@ public static class ExportService
 
     public static readonly string[] Kinds =
     [
-        "portfolio.xlsx", "bid-board.xlsx", "bid-quotes.pdf", "scope-match.xlsx", "trade-bids.xlsx", "trade-scope-sheet.xlsx", "trade-package.pdf",
+        "portfolio.xlsx", "bid-board.xlsx", "bid-board-view.xlsx", "bid-quotes.pdf", "scope-match.xlsx", "trade-bids.xlsx", "trade-scope-sheet.xlsx", "trade-package.pdf",
         "price-roll-up.xlsx", "price-roll-up.pdf", "crew-plan.xlsx", "precon-services.xlsx", "project-overheads.xlsx",
     ];
 
