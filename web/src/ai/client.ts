@@ -20,6 +20,8 @@ export interface StreamChatArgs {
   /** Client-generated (crypto.randomUUID()) — omit only to let the server mint a brand new one. */
   sessionId?: string
   onEvent(event: ChatEvent): void
+  /** Called whenever any bytes arrive (keepalive comments included) — feeds the caller's idle check. */
+  onActivity?(): void
   signal?: AbortSignal
 }
 
@@ -53,7 +55,7 @@ function parseBlock(block: string): ChatEvent | null {
  *  connection closes); never throws for server-reported errors — those arrive as an `error` event.
  *  Throws (AbortError) only if `signal` aborts the request — callers should treat that as a silent
  *  cancel, not a message-level error. */
-export async function streamChat({ message, context, sessionId, onEvent, signal }: StreamChatArgs): Promise<void> {
+export async function streamChat({ message, context, sessionId, onEvent, onActivity, signal }: StreamChatArgs): Promise<void> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json', 'X-Tab-Id': tabId }
   const token = tokenStore.get(); if (token) headers.Authorization = `Bearer ${token}`
 
@@ -95,6 +97,7 @@ export async function streamChat({ message, context, sessionId, onEvent, signal 
     for (;;) {
       const { value, done } = await reader.read()
       if (done) break
+      onActivity?.()
       buffer += decoder.decode(value, { stream: true })
       // SSE events are separated by a blank line; tolerate \r\n line endings.
       let idx: number

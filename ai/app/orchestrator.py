@@ -215,6 +215,7 @@ async def _chat_stream_inner(
     for depth in range(max_rounds + 1):
         round_text = ""
         round_tool_calls: list[dict] = []
+        thinking_shown = False
 
         async for kind, payload in llm_client.stream_chat(
             messages, tools=TOOL_DEFINITIONS, temperature=0.2,
@@ -225,7 +226,11 @@ async def _chat_stream_inner(
                 final_text_parts.append(payload)
                 yield {"type": "token", "t": payload}
             elif kind == "thinking":
-                continue  # extended-thinking content is never sent to the client
+                # extended-thinking content is never sent to the client — only a status line, once per round
+                if not thinking_shown:
+                    thinking_shown = True
+                    yield {"type": "status", "text": "Thinking it through\u2026"}
+                continue
             elif kind == "tool_call":
                 round_tool_calls.append(payload)
             elif kind == "done":

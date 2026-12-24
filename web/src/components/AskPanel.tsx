@@ -2,12 +2,13 @@
 // user has open, Markdown answers, clickable citations, chat history (open, pin, rename, delete),
 // and thumbs up/down saved to ai.feedback. The conversation itself lives in ai/useChatStream's store,
 // so it keeps going (and is still there) after the panel is closed or the user moves to another page.
-import { useEffect, useRef, useState } from 'react'
+import { Component, memo, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Drawer } from './ui'
 import { Icon } from './Icon'
 import { Markdown } from './Markdown'
+import { ErrorBoundary } from './ErrorBoundary'
 import { useToast } from '../app/toast'
 import { useChatStream, newChat, type ChatMessage } from '../ai/useChatStream'
 import { chatHistory, type ChatContext, type ChatSessionSummary } from '../ai/client'
@@ -50,13 +51,15 @@ export function AskPanel({ onClose, context, project }: { onClose(): void; conte
   const [contextOn, setContextOn] = useState(true)
   const [view, setView] = useState<'chat' | 'history'>('chat')
   const listRef = useRef<HTMLDivElement>(null)
+  // Follow new text only while the user is at (or near) the bottom; scrolling up to read stops the jump.
+  const stickRef = useRef(true)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const qc = useQueryClient()
   const hasContext = !!context && context.projectId != null
 
   // Re-show the chip whenever the page context changes, even if dismissed for an earlier question.
   useEffect(() => { setContextOn(true) }, [context?.projectId, context?.versionId, context?.page, context?.tradeId])
-  useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight }) }, [chat.messages, view])
+  useEffect(() => { if (stickRef.current) listRef.current?.scrollTo({ top: listRef.current.scrollHeight }) }, [chat.messages, view])
   useEffect(() => { if (view === 'chat') inputRef.current?.focus() }, [view])
   // A finished answer changes the history list (new conversation, new title, updated time).
   useEffect(() => { if (!chat.isStreaming) void qc.invalidateQueries({ queryKey: ['ai-sessions'] }) }, [chat.isStreaming, qc])
@@ -64,6 +67,7 @@ export function AskPanel({ onClose, context, project }: { onClose(): void; conte
   function ask(value: string) {
     if (!value.trim() || chat.isStreaming) return
     setText('')
+    stickRef.current = true
     chat.sendMessage(value, hasContext && contextOn ? context : undefined)
     setContextOn(true) // "remove for this question" only — reappears for the next one
   }
@@ -76,12 +80,12 @@ export function AskPanel({ onClose, context, project }: { onClose(): void; conte
       <button className="btn g sm" onClick={() => { chat.newChat(); setView('chat') }} title="Start a new conversation"><Icon name="plus" size="s" />New chat</button>
     </div>
   </>}>
-    <div className="askwrap">
+    <div className="askwrap"><ErrorBoundary where="Ask Preconic">
       {view === 'history'
         ? <History project={project} activeId={chat.sessionId} onOpen={id => { void chat.openSession(id); setView('chat') }} />
         : <>
-          <div className="askmsgs" ref={listRef}>
-            {chat.loading && <div className="askstatus" style={{ alignSelf: 'center' }}><Icon name="sync" size="s" />Loading conversation…</div>}
+          <div className="askmsgs" ref={listRef} onScroll={e => { const el = e.currentTarget; stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80 }}>
+            {chat.loading && <div style={{ alignSelf: 'center' }}><Thinking text="Loading conversation…" /></div>}
             {!chat.loading && !chat.messages.length && <div className="askempty">
               <Icon name="chat" />
               <p>{hasContext ? <>Ask about <b>{project?.name ?? 'this project'}</b> — scope, bids, pricing, crew — and get answers with links back to the screens they came from.</>
@@ -105,7 +109,7 @@ export function AskPanel({ onClose, context, project }: { onClose(): void; conte
               : <button className="btn p ic" onClick={() => ask(text)} disabled={!text.trim()} title="Send (Enter)"><Icon name="send" /></button>}
           </div>
         </>}
-    </div>
+    </ErrorBoundary></div>
   </Drawer>
 }
 
@@ -144,14 +148,33 @@ function History({ project, activeId, onOpen }: { project?: AskProject; activeId
   </div>
 }
 
-function Message({ message }: { message: ChatMessage }) {
+/** Animated "the assistant is working" line: bouncing dots + a shimmering status ("Thinking…", "Reading the Bid board…"). */
+function Thinking({ text }: { text: string }) {
+  return <div className="askthink" role="status" aria-live="polite">
+    <span className="askdots" aria-hidden="true"><i /><i /><i /></span>
+    <span className="askshimmer">{text}</span>
+  </div>
+}
+
+/** Renders the answer as Markdown; if that ever throws on odd model output, shows the plain text instead of crashing the panel. */
+class SafeMarkdown extends Component<{ text: string }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() { return { failed: true } }
+  componentDidCatch(error: Error) { console.error('[preconicai] answer could not be formatted; showing plain text', error) }
+  render(): ReactNode { return this.state.failed ? <div style={{ whiteSpace: 'pre-wrap' }}>{this.props.text}</div> : <Markdown text={this.props.text} /> }
+}
+
+// memo: while an answer streams only that one message re-renders, not the whole conversation.
+const Message = memo(function Message({ message }: { message: ChatMessage }) {
   const nav = useNavigate()
   const isUser = message.role === 'user'
-  return <div className={`askmsg ${isUser ? 'user' : 'assistant'}`}>
+  const working = !isUser && !!message.pending
+  const cls = ['askmsg', isUser ? 'user' : 'assistant', working && !message.content ? 'thinking' : '', working && message.content ? 'streaming' : ''].filter(Boolean).join(' ')
+  return <div className={cls}>
     {isUser && message.where && <div className="askwhere"><Icon name="target" size="s" />{message.where}</div>}
     <div className="bubble">
-      {isUser ? message.content : message.content ? <Markdown text={message.content} /> : (message.pending && !message.status ? '\u2026' : '')}
-      {message.pending && message.status && <div className="askstatus"><Icon name="sync" size="s" />{message.status}</div>}
+      {isUser ? message.content : message.content ? <SafeMarkdown text={message.content} /> : null}
+      {working && (!message.content || message.status) && <Thinking text={message.status || 'Thinking\u2026'} />}
       {message.error && <div className="tag r" style={{ marginTop: 6 }}>{message.error}</div>}
     </div>
     {!!message.citations?.length && <div className="askcites">
@@ -161,7 +184,7 @@ function Message({ message }: { message: ChatMessage }) {
     </div>}
     {!isUser && !message.pending && message.messageId && <FeedbackButtons messageId={message.messageId} rating={message.rating ?? null} />}
   </div>
-}
+})
 
 function FeedbackButtons({ messageId, rating }: { messageId: number; rating: 1 | -1 | null }) {
   const toast = useToast(); const { rate } = useChatStream()

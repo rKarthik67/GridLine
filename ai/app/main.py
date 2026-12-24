@@ -14,6 +14,7 @@ enabled (harmless for an internal service, useful for manual testing).
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 from contextlib import asynccontextmanager
 
@@ -90,6 +91,36 @@ async def request_log(request: Request, call_next):
     return response
 
 
+HEARTBEAT_SECONDS = 10.0
+
+
+async def _with_heartbeat(events, every: float = HEARTBEAT_SECONDS):
+    """Pass the orchestrator's events through, adding a keepalive whenever it has been quiet for
+    `every` seconds (the model is thinking, a tool is slow). Without this a long silence trips
+    nginx's 60 s read timeout or the browser's idle check, and the chat looks stuck."""
+    it = events.__aiter__()
+    nxt = asyncio.ensure_future(it.__anext__())
+    try:
+        while True:
+            done, _ = await asyncio.wait({nxt}, timeout=every)
+            if not done:
+                yield {"type": "keepalive"}
+                continue
+            try:
+                event = nxt.result()
+            except StopAsyncIteration:
+                return
+            yield event
+            nxt = asyncio.ensure_future(it.__anext__())
+    finally:
+        if not nxt.done():
+            nxt.cancel()
+            with contextlib.suppress(BaseException):
+                await nxt
+        with contextlib.suppress(Exception):
+            await events.aclose()
+
+
 def _sse_format(event: dict) -> str:
     """Map an orchestrator event dict to raw SSE wire format."""
     if event.get("type") == "keepalive":
@@ -164,7 +195,7 @@ async def chat(
     history_pairs = [{"role": h["role"], "content": h["content"]} for h in history]
 
     async def event_generator():
-        async for event in chat_stream(
+        async for event in _with_heartbeat(chat_stream(
             request.app.state.pool,
             request.app.state.llm_client,
             api_client,
@@ -175,7 +206,7 @@ async def chat(
             context=context,
             history=history_pairs,
             project_ctx=project_ctx,
-        ):
+        )):
             yield _sse_format(event)
 
     return StreamingResponse(

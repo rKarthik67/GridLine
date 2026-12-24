@@ -10,6 +10,7 @@ import { Icon } from './Icon'
 import { Presence } from './Presence'
 import { debugEnabled, setDebug } from '../api/debug'
 import { AskPanel } from './AskPanel'
+import { ErrorBoundary } from './ErrorBoundary'
 import type { ChatContext } from '../ai/client'
 
 export { PROJECT_PAGES } from '../app/pages'
@@ -106,7 +107,7 @@ export function Shell({ title, crumbs, children, project }: { title: string; cru
         <main className="view"><div className="page">{children}</div></main>
       </div>
       {palette && <Palette project={project} onClose={() => setPalette(false)} />}
-      {askOpen && aiAvailable && <AskPanel onClose={() => setAskOpen(false)} context={askContext} project={askProject} />}
+      {askOpen && aiAvailable && <ErrorBoundary where="Ask Preconic"><AskPanel onClose={() => setAskOpen(false)} context={askContext} project={askProject} /></ErrorBoundary>}
     </div>
   )
 }

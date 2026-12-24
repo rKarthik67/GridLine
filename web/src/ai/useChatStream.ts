@@ -27,7 +27,15 @@ export interface ChatMessage {
 interface State { sessionId: string; messages: ChatMessage[]; isStreaming: boolean; loading: boolean; error?: string }
 
 const KEY = 'preconicai.ai.session'
-const newId = () => crypto.randomUUID()
+// crypto.randomUUID only exists on secure pages (https or localhost); fall back so plain-http hosts still work.
+const newId = (): string => typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+  ? crypto.randomUUID()
+  : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3) | 8).toString(16) })
+
+/** No bytes at all (not even a server keepalive) for this long = the answer is stuck: stop waiting. */
+const IDLE_MS = 90_000
+/** Tokens are applied to the transcript at most this often, so a long answer re-renders ~16x a second, not per token. */
+const FLUSH_MS = 60
 const readStored = () => { try { return sessionStorage.getItem(KEY) } catch { return null } }
 const writeStored = (id: string | null) => { try { if (id) sessionStorage.setItem(KEY, id); else sessionStorage.removeItem(KEY) } catch { /* private mode */ } }
 
@@ -84,15 +92,29 @@ export async function sendMessage(text: string, context?: ChatContext) {
   set({ messages: [...state.messages, { id: newId(), role: 'user', content: message }, { id: assistantId, role: 'assistant', content: '', pending: true }], isStreaming: true })
   const ac = new AbortController(); abort = ac
   const sessionAtStart = state.sessionId
+  // Token batching: collect streamed text and apply it in one update every FLUSH_MS.
+  let queued = ''; let flushTimer: ReturnType<typeof setTimeout> | undefined
+  const flush = () => {
+    if (flushTimer !== undefined) { clearTimeout(flushTimer); flushTimer = undefined }
+    if (!queued) return
+    const t = queued; queued = ''
+    patchMsg(assistantId, m => ({ content: m.content + t, status: undefined }))
+  }
+  // Idle watchdog: the server sends a keepalive every few seconds while the model thinks, so silence means stuck.
+  let lastActivity = Date.now(); let timedOut = false; let gotDone = false; let gotError = false
+  const watchdog = setInterval(() => { if (Date.now() - lastActivity > IDLE_MS) { timedOut = true; ac.abort() } }, 5000)
   try {
     await streamChat({
       message, context, sessionId: sessionAtStart, signal: ac.signal,
+      onActivity: () => { lastActivity = Date.now() },
       onEvent: event => {
+        if (event.type === 'token') { queued += event.t; if (flushTimer === undefined) flushTimer = setTimeout(flush, FLUSH_MS); return }
+        flush()
         if (event.type === 'status') patchMsg(assistantId, { status: event.text })
-        else if (event.type === 'token') patchMsg(assistantId, m => ({ content: m.content + event.t, status: undefined }))
         else if (event.type === 'citation') patchMsg(assistantId, m => ({ citations: dedupeCitations([...(m.citations ?? []), { label: event.label, url: event.url }]) }))
-        else if (event.type === 'error') patchMsg(assistantId, { error: event.message, status: undefined })
+        else if (event.type === 'error') { gotError = true; patchMsg(assistantId, { error: event.message, status: undefined }) }
         else if (event.type === 'done') {
+          gotDone = true
           patchMsg(assistantId, { pending: false, status: undefined, messageId: event.messageId || undefined })
           // The server may mint a new id (e.g. the old one was deleted elsewhere) — follow it.
           const sid = event.sessionId && state.sessionId === sessionAtStart ? event.sessionId : state.sessionId
@@ -100,10 +122,16 @@ export async function sendMessage(text: string, context?: ChatContext) {
         }
       },
     })
+    // The connection closed without a `done` (proxy timeout, server restart): say so instead of leaving a half answer.
+    if (!gotDone && !gotError) { flush(); patchMsg(assistantId, { error: 'The answer was cut off before it finished. Please try again.' }) }
   } catch (e) {
+    flush()
     // AbortError = cancelled (Stop, New chat, opened another conversation) — keep what streamed in.
-    if ((e as Error).name !== 'AbortError') patchMsg(assistantId, { error: 'Something went wrong \u2014 try again' })
+    if (timedOut) patchMsg(assistantId, { error: 'The assistant stopped responding. Please try again.' })
+    else if ((e as Error).name !== 'AbortError') patchMsg(assistantId, { error: 'Something went wrong \u2014 try again' })
   } finally {
+    clearInterval(watchdog)
+    flush()
     patchMsg(assistantId, m => m.pending ? { pending: false, status: undefined } : {})
     if (abort === ac) abort = null
     set({ isStreaming: false })

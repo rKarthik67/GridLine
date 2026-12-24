@@ -76,8 +76,23 @@
   .msg.assistant .bubble { background: #fff; border: 1px solid var(--line); border-bottom-left-radius: 3px; }
   .where { font-size: 11px; color: var(--muted); font-weight: 600; }
   .status { color: var(--muted); font-style: italic; font-size: 12.5px; display: flex; align-items: center; gap: 8px; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--primary); animation: pulse 1s infinite ease-in-out; }
-  @keyframes pulse { 0%,100% { opacity: .25 } 50% { opacity: 1 } }
+  /* "working" animation: bouncing dots + shimmering status text, a glowing bubble, a blinking caret while text streams */
+  .dots { display: inline-flex; gap: 4px; align-items: center; height: 12px; }
+  .dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--primary); animation: bounce 1.1s infinite ease-in-out; }
+  .dots i:nth-child(2) { animation-delay: .15s; } .dots i:nth-child(3) { animation-delay: .3s; }
+  @keyframes bounce { 0%,80%,100% { transform: translateY(0); opacity: .35 } 40% { transform: translateY(-5px); opacity: 1 } }
+  .shim { background: linear-gradient(90deg, var(--muted) 0%, var(--muted) 40%, var(--primary) 50%, var(--muted) 60%, var(--muted) 100%);
+          background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shine 1.8s linear infinite; }
+  @keyframes shine { from { background-position: 100% 0 } to { background-position: -100% 0 } }
+  .msg { animation: msgin .22s ease-out; }
+  @keyframes msgin { from { opacity: 0; transform: translateY(6px) } }
+  .msg.thinking .bubble { animation: glow 1.6s ease-in-out infinite; }
+  @keyframes glow { 0%,100% { box-shadow: 0 0 0 0 var(--primary-100) } 50% { box-shadow: 0 0 0 4px var(--primary-100) } }
+  .msg.streaming .md > :last-child::after { content: ""; display: inline-block; width: 8px; height: 1em; margin-left: 3px; vertical-align: -2px;
+          background: var(--primary); border-radius: 1px; animation: caret 1s steps(1) infinite; }
+  @keyframes caret { 50% { opacity: 0 } }
+  .md + .status { margin-top: 8px; }
+  @media (prefers-reduced-motion: reduce) { .dots i, .shim, .msg, .msg.thinking .bubble, .msg.streaming .md > :last-child::after { animation: none; } .shim { color: var(--muted); background: none; } }
   .cites { display: flex; flex-wrap: wrap; gap: 6px; }
   .cite { font-size: 11.5px; font-weight: 600; color: var(--primary); border: 1px solid var(--primary-100); background: #fff; border-radius: 7px; padding: 2px 9px; text-decoration: none; }
   .cite:hover { background: var(--primary-50); }
@@ -390,9 +405,10 @@ function addUser(text, where) {
 function addAssistant() {
   const box = $('messages');
   const m = el('div', 'msg assistant'); const bubble = el('div', 'bubble');
-  const status = el('div', 'status'); status.append(el('span', 'dot'), el('span', null, 'Thinking…'));
+  const dots = el('span', 'dots'); dots.append(el('i'), el('i'), el('i'));
+  const status = el('div', 'status'); status.append(dots, el('span', 'shim', 'Thinking…'));
   const body = el('div', 'md'); const cites = el('div', 'cites'); const tools = el('div', 'tools');
-  bubble.append(status, body); m.append(bubble, cites);
+  bubble.append(body, status); m.append(bubble, cites); m.classList.add('thinking');
   let details = null, log = null, t0 = performance.now();
   if (DEV) {
     details = el('details', 'details'); details.appendChild(el('summary', null, 'Pipeline'));
@@ -400,17 +416,26 @@ function addAssistant() {
   }
   m.appendChild(tools);
   box.appendChild(m); box.scrollTop = box.scrollHeight;
-  let text = '', cited = new Set();
+  let text = '', cited = new Set(), frame = 0;
+  // Draw at most once per animation frame (not once per token), and only follow the text if the reader is at the bottom.
+  const draw = () => {
+    frame = 0;
+    const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+    try { renderMarkdown(body, text); } catch (e) { console.error('answer formatting failed, showing plain text', e); body.textContent = text; }
+    if (atBottom) box.scrollTop = box.scrollHeight;
+  };
+  const schedule = () => { if (!frame) frame = requestAnimationFrame(draw); };
   return {
     status(s) { status.lastChild.textContent = s; status.classList.remove('hidden'); this.log('status', s); },
-    token(t) { text += t; status.classList.add('hidden'); renderMarkdown(body, text); box.scrollTop = box.scrollHeight; },
-    setText(t) { text = t; status.classList.add('hidden'); renderMarkdown(body, text); },
+    token(t) { text += t; status.classList.add('hidden'); m.classList.remove('thinking'); m.classList.add('streaming'); schedule(); },
+    setText(t) { text = t; status.classList.add('hidden'); m.classList.remove('thinking'); schedule(); },
     citation(c) { if (cited.has(c.url)) return; cited.add(c.url); cites.appendChild(citeEl(c)); this.log('citation', c.label + '  ' + c.url); },
     setCitations(list) { list.forEach(c => this.citation(c)); },
-    error(msg) { status.classList.add('hidden'); bubble.appendChild(el('div', 'error', msg)); this.log('error', msg); },
+    error(msg) { status.classList.add('hidden'); m.classList.remove('thinking', 'streaming'); bubble.appendChild(el('div', 'error', msg)); this.log('error', msg); },
     log(kind, msg) { if (!log) return; const row = el('div', 'ev'); row.append(el('span', 'ms', '+' + Math.round(performance.now() - t0) + 'ms'), document.createTextNode(kind + ': ' + msg)); log.appendChild(row); },
     finish(messageId, rating) {
-      status.classList.add('hidden');
+      if (frame) { cancelAnimationFrame(frame); draw(); }
+      status.classList.add('hidden'); m.classList.remove('thinking', 'streaming');
       if (!messageId) return;
       const up = el('button', 'ib', '👍'), down = el('button', 'ib', '👎');
       up.title = 'Good answer'; down.title = 'Not helpful';
@@ -442,27 +467,36 @@ async function ask(text) {
   if ($('convTitle').textContent === 'New conversation') $('convTitle').textContent = text.length > 80 ? text.slice(0, 79) + '…' : text;
   const view = addAssistant();
   if (DEV) view.log('request', JSON.stringify({ sessionId, context: ctx }));
+  // Idle check: the server sends a keepalive every few seconds while the model thinks, so 90 s of silence = stuck.
+  const ac = new AbortController(); let last = Date.now(), timedOut = false, gotDone = false, gotError = false;
+  const watchdog = setInterval(() => { if (Date.now() - last > 90000) { timedOut = true; ac.abort(); } }, 5000);
   try {
-    const res = await fetch('/api/ai/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + store.token },
+    const res = await fetch('/api/ai/chat', { method: 'POST', signal: ac.signal, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + store.token },
       body: JSON.stringify({ message: text, sessionId, context: ctx }) });
     if (res.status === 401) { signOut(); return; }
     if (!res.ok || !res.body) { const d = await res.json().catch(() => ({})); view.error(d.detail || d.title || ('Request failed (' + res.status + ')')); view.finish(); return; }
     const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = '';
     for (;;) {
       const { done, value } = await reader.read(); if (done) break;
+      last = Date.now();
       buf += dec.decode(value, { stream: true }).replace(/\r/g, '');
       let i;
-      while ((i = buf.indexOf('\n\n')) !== -1) { handle(buf.slice(0, i), view); buf = buf.slice(i + 2); }
+      const take = b => { const ev = handle(b, view); if (ev === 'done') gotDone = true; else if (ev === 'error') gotError = true; };
+      while ((i = buf.indexOf('\n\n')) !== -1) { take(buf.slice(0, i)); buf = buf.slice(i + 2); }
     }
-    if (buf.trim()) handle(buf, view);
-  } catch (err) { view.error('Can’t reach the assistant: ' + err.message); view.finish(); }
-  finally { streaming = false; $('send').disabled = false; $('q').focus(); loadHistory(); }
+    if (buf.trim()) { const ev = handle(buf, view); if (ev === 'done') gotDone = true; else if (ev === 'error') gotError = true; }
+    // closed without a `done` (proxy timeout, server restart): say so instead of leaving a half answer
+    if (!gotDone && !gotError) { view.error('The answer was cut off before it finished. Please try again.'); view.finish(); }
+  } catch (err) {
+    view.error(timedOut ? 'The assistant stopped responding. Please try again.' : 'Can’t reach the assistant: ' + err.message); view.finish();
+  }
+  finally { clearInterval(watchdog); streaming = false; $('send').disabled = false; $('q').focus(); loadHistory(); }
 }
 function handle(block, view) {
   let ev = null; const data = [];
   for (const line of block.split('\n')) { if (line.startsWith('event:')) ev = line.slice(6).trim(); else if (line.startsWith('data:')) data.push(line.slice(5).trim()); }
-  if (!ev || !data.length) return;
-  let d; try { d = JSON.parse(data.join('\n')) } catch { return; }
+  if (!ev || !data.length) return null;
+  let d; try { d = JSON.parse(data.join('\n')) } catch { return null; }
   if (ev === 'status') view.status(d.text || '');
   else if (ev === 'token') view.token(d.t || '');
   else if (ev === 'citation') view.citation(d);
@@ -472,6 +506,7 @@ function handle(block, view) {
     view.log('done', (d.total_ms != null ? d.total_ms + ' ms' : '') + (d.usage ? ' · ~' + d.usage.in + ' in / ~' + d.usage.out + ' out tokens' : '') + ' · message ' + (d.messageId || '–'));
     view.finish(d.messageId, null);
   }
+  return ev;
 }
 
 // ---------------------------------------------------------------- markdown (DOM only — no innerHTML from the model)
