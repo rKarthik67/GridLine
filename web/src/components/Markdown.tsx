@@ -65,7 +65,9 @@ export function Markdown({ text }: { text: string }) {
       const List = ordered ? 'ol' : 'ul'
       blocks.push(<List key={key}>{items.map((it, j) => <li key={j}>{inline(it, `${key}i${j}`)}</li>)}</List>); continue
     }
-    const para: string[] = []                                  // paragraph
+    // paragraph: always takes the current line, so a line no rule above claimed (e.g. a table header row
+    // whose |---| divider hasn't streamed in yet) can never stall this loop
+    const para: string[] = [lines[i++]]
     while (i < lines.length && lines[i].trim() && !isTableRow(lines[i]) && !/^(#{1,4})\s/.test(lines[i]) && !lines[i].trim().startsWith('```') && !/^\s*([-*•]|\d+[.)])\s+/.test(lines[i])) para.push(lines[i++])
     blocks.push(<p key={key}>{para.map((l, j) => <Fragment key={j}>{j > 0 && <br />}{inline(l, `${key}p${j}`)}</Fragment>)}</p>)
   }

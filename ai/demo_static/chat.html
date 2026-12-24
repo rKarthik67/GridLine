@@ -534,9 +534,10 @@ function renderMarkdown(target, src) {
       while (i < lines.length && listRe.test(lines[i])) { const li = el('li'); inline(li, lines[i++].replace(listRe, '')); list.appendChild(li); }
       out.push(list); continue;
     }
-    const p = el('p'); let first = true;
+    // always take the current line, so a table header row whose divider hasn't streamed in yet can't stall the loop
+    const p = el('p'); inline(p, lines[i++]);
     while (i < lines.length && lines[i].trim() && !isRow(lines[i]) && !/^#{1,4}\s/.test(lines[i]) && !lines[i].trim().startsWith('```') && !listRe.test(lines[i])) {
-      if (!first) p.appendChild(el('br')); inline(p, lines[i++]); first = false;
+      p.appendChild(el('br')); inline(p, lines[i++]);
     }
     out.push(p);
   }
